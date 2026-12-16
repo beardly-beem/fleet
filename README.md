@@ -1,6 +1,6 @@
 # Fleet
 
-An always-on chief of staff in Claude Code, running in Rex, fed by a plain watcher script.
+An always-on chief of staff in Claude Code, running in [Rex](https://www.superlogical.com/rex), fed by a plain watcher script.
 
 This repo is the template: code, agents, skills and config examples. It holds no memory content, accounts, cards, state or customer data. Those stay on the Mac, and move between Macs only in the encrypted backup (`scripts/backup.sh`).
 
