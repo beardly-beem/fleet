@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Fleet control.
+
+  fleet up        start the chief's events window and Kade's chat pane if they are not running
+                  (each resumes its own last conversation)
+  fleet fresh     restart the events window in a brand-new session (refuses while it is working;
+                  --force overrides). fleet fresh chat does the same for the chat pane.
+  fleet status    both chief windows, open events, open promises, launchd jobs
+  fleet wake TEXT type a message into the events window
+  fleet logs      tail the watcher log
+  fleet restart board|watcher  restart that launchd job (kickstart only)
+  fleet cost [YYYY-MM-DD]  connector spend for a local day (default today), at API list prices
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import fleetlib as fl  # noqa: E402
+
+LABELS = ("local.fleet.watch", "local.fleet.digest-morning", "local.fleet.digest", "local.fleet.board", "local.fleet.sweep", "local.fleet.weekly")
+
+
+def cost_report(day: str | None) -> str:
+    """Sum the 'cost $X' lines the watcher and board log for one local day."""
+    import re
+    from datetime import datetime, timezone
+
+    day = day or datetime.now().strftime("%Y-%m-%d")
+    line_re = re.compile(r"^(\S+Z) (?:board: )?(\w[\w-]*)?.*?cost \$([\d.]+)")
+    totals: dict[str, float] = {}
+    for name in ("watcher.log", "board.log"):
+        path = fl.STATE / name
+        if not path.exists():
+            continue
+        for line in path.read_text().splitlines():
+            m = line_re.match(line)
+            if not m:
+                continue
+            ts = datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).astimezone()
+            if ts.strftime("%Y-%m-%d") != day:
+                continue
+            label = "board sends" if name == "board.log" else (m.group(2) or "other").rstrip(":")
+            totals[label] = totals.get(label, 0.0) + float(m.group(3))
+    chief = ""
+    wid = fl.chief_window()
+    if wid:
+        cfg = fl.load_config()
+        cap = fl.rex("capture", "-s", cfg["rex_session"], "-w", wid, "--trim", check=False).stdout
+        found = re.findall(r"\$([\d.]+) · in:", cap)
+        if found:
+            chief = f"\nchief, current session so far: ${float(found[-1]):.2f}"
+    rows = "\n".join(f"  {k:<14} ${v:.2f}" for k, v in sorted(totals.items(), key=lambda kv: -kv[1]))
+    return f"Connector spend on {day} (API list prices; billed to the subscription):\n{rows or '  none'}\n  {'total':<14} ${sum(totals.values()):.2f}{chief}"
+
+
+def main(argv: list[str]) -> None:
+    cmd = argv[0] if argv else "status"
+
+    if cmd == "up":
+        for role in ("events", "chat"):
+            label = fl.window_label(role)
+            print(f"{label}: already running" if fl.chief_window(role) else f"{label}: {fl.start_chief(fresh=False, role=role)}")
+        return
+
+    if cmd == "fresh":
+        role = "chat" if "chat" in argv[1:] else "events"
+        if fl.chief_busy(role) and "--force" not in argv:
+            fl.die(f"{fl.window_label(role)} is mid-turn or has subagents running. Try again when it is idle, or pass --force.")
+        fl.stop_chief(role)
+        print(fl.start_chief(fresh=True, role=role))
+        return
+
+    if cmd == "restart":
+        import os
+        jobs = {"board": "local.fleet.board", "watcher": "local.fleet.watch"}
+        if len(argv) != 2 or argv[1] not in jobs:
+            fl.die("usage: fleet restart board|watcher")
+        r = subprocess.run(["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{jobs[argv[1]]}"], capture_output=True, text=True)
+        if r.returncode != 0:
+            fl.die(f"restart {argv[1]} failed: {(r.stderr or r.stdout).strip()}")
+        print(f"{argv[1]}: restarted")
+        return
+
+    if cmd == "wake":
+        if len(argv) < 2:
+            fl.die("usage: fleet wake <text>")
+        if not fl.wake_chief(" ".join(argv[1:])):
+            fl.die("chief is not running; run bin/fleet up")
+        print("sent")
+        return
+
+    if cmd == "status":
+        for role in ("events", "chat"):
+            wid = fl.chief_window(role)
+            print(f"{fl.window_label(role)} ({role}): {'running (' + wid + ')' if wid else 'NOT running'}")
+        evs = fl.open_events()
+        delivered = [e for e in evs if e["delivered_at"]]
+        print(f"open events: {len(evs)} ({len(delivered)} delivered)")
+        ps = fl.open_promises()
+        late = [p for p in ps if p["due"] < fl.now()]
+        print(f"open promises: {len(ps)} ({len(late)} overdue)")
+        for label in LABELS:
+            r = subprocess.run(["launchctl", "list", label], capture_output=True, text=True)
+            print(f"launchd {label}: {'loaded' if r.returncode == 0 else 'not loaded'}")
+        return
+
+    if cmd == "cost":
+        print(cost_report(argv[1] if len(argv) > 1 else None))
+        return
+
+    if cmd == "logs":
+        log = fl.STATE / "watcher.log"
+        if not log.exists():
+            fl.die("no watcher log yet")
+        subprocess.run(["tail", "-n", "50", str(log)])
+        return
+
+    fl.die(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

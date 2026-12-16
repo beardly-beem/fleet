@@ -1,0 +1,14 @@
+# Nightly memory pass (6pm weekdays)
+
+Goal: tomorrow's fresh 8am session knows what today's session learned, and the always-loaded memory stays small. Close as `fyi`, or `card` if you wrote a rules or skills card, and add one digest line saying what you saved.
+
+- **Lessons:** read today's events (`bin/events stats --days 1`), board replies, dismissals and new lines in `memory/corrections.md`. Propose each new lesson that is not yet a rule (a fact about a tool, a mistake made twice, a preference Kade showed) on one card with choices Add these rules, Change them, Skip. Add rules only after Kade picks Add these rules. [D-012]
+- **Rules:** keep `memory/rules.md` under its 12 KB budget. Merge near-duplicates, remove rules a newer one replaced or a hook or script now enforces, and make sure each says when it applies.
+- **Facts:** add today's durable facts in the fact format, to `memory/facts.md` only if every session needs them, otherwise to `memory/project-state.md` or the account's `profile.md`. Drop lines past their expiry date and facts that are done.
+- **Repeat work:** look through the past 7 days for work done 2 or more times with roughly the same steps that no skill covers. Draft each as `out/skills-proposed/<name>/SKILL.md` on one card with choices Add these skills, Change them, Skip. On Add these skills, write each to `~/.claude/skills/<name>/SKILL.md`. Removing a skill stays Kade's. [D-012]
+- **Session summary:** run `python3 out/tools/session_digest.py <today>`, then have a Sonnet subagent write `memory/sessions/<today>.md` from `out/tmp/sessions/<today>/` in the format of the existing files, and delete that folder after. Add a `memory/decisions.md` line (next D- id) for each durable decision Kade made today, with his reason or "no reason recorded". [D-126]
+- **Accounts:** in each `accounts/<slug>/notes.md`, fold entries older than 60 days into the `## Earlier` summary per `accounts/README.md`.
+- **GitHub template:** run `/Users/kade/fleet/work/github-template/staging/fleet/scripts/refresh-template` (a dry run). If it lists nothing, say nothing. If it lists only copies, new files or deletions, run it again with `--apply`, which commits locally only when both leak checks are clean. Then write card `fleet-template-push-<today>` (effort quick, Quest log for tomorrow's 8am list) with a `text` draft holding the two `git -C … push` commands it printed, and the file list in `found`. If it lists "review by hand" files, merge each into its staging copy (a 3-way merge from the live version the copy came from), run `swift build` in staging fleet-mac, and only then use `--apply --reviewed`. If the leak gate fails or the build breaks, card what failed and commit nothing. Never push. (Kade, 2026-12-10)
+- **Handoff:** write `out/handoff/<today>.md` for the 8am session, under 40 lines: open threads, decisions made today, work in progress and what to check first.
+
+Never write to Notion Memories.

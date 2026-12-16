@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Card CLI for the chief.
+
+  cards list [status]   cards with their board status (default: open and snoozed)
+  cards check <id>      validate out/cards/<id>.json
+"""
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import fleetlib as fl  # noqa: E402
+
+
+def main(argv):
+    cmd = argv[0] if argv else "list"
+    if cmd == "list":
+        want = set(argv[1:]) or {"open", "snoozed"}
+        for cid, status in fl.card_statuses().items():
+            if status not in want:
+                continue
+            path = fl.CARDS / f"{cid}.json"
+            title = json.loads(path.read_text()).get("title", "") if path.exists() else "(legacy markdown card)"
+            print(f"{cid}  {status:9}  {title}")
+        return
+    if cmd == "check" and len(argv) == 2:
+        errors = fl.validate_card(fl.CARDS / f"{argv[1]}.json")
+        if errors:
+            fl.die("invalid: " + "; ".join(errors))
+        print("valid")
+        return
+    fl.die(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

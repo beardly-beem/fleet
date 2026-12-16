@@ -1,0 +1,1 @@
+<!-- Standing rules from Kade's corrections. One rule per bullet. Each says when it applies, and [D-nnn] points to the reason in memory/decisions.md. Budget: under 12 KB, one rule per bullet. Job steps live in docs/jobs/, not here. -->

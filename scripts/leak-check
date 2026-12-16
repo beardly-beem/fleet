@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Leak gate: gitleaks for secrets, then leak_scan.py for customer names (local denylist) and
+# secret-like patterns. Blocks on any hit.
+#
+#   scripts/leak-check --staged     pre-commit: staged changes only
+#   scripts/leak-check              whole working tree and full git history
+#   scripts/leak-check --ci         CI: gitleaks runs as its own Action, so patterns only, no denylist
+#
+# LEAKCHECK_DENYLIST=<path> points at another denylist. LEAKCHECK_SKIP_GITLEAKS=1 skips gitleaks
+# (only for a machine where it is not installed yet; bootstrap.sh installs it).
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+scan="$root/scripts/leak_scan.py"
+mode="${1:-all}"
+
+run_gitleaks() {
+  if [[ "${LEAKCHECK_SKIP_GITLEAKS:-0}" == "1" ]]; then
+    echo "leak-check: gitleaks skipped (LEAKCHECK_SKIP_GITLEAKS=1)" >&2
+    return 0
+  fi
+  if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "leak-check: gitleaks is not installed. Run: brew install gitleaks" >&2
+    return 1
+  fi
+  if gitleaks git --help >/dev/null 2>&1; then
+    gitleaks git --no-banner --redact "$@" "$root"
+  elif [[ "${1:-}" == "--staged" ]]; then
+    gitleaks protect --no-banner --redact --staged --source "$root"
+  else
+    gitleaks detect --no-banner --redact --source "$root"
+  fi
+}
+
+case "$mode" in
+  --staged)
+    run_gitleaks --staged
+    python3 "$scan" --staged
+    ;;
+  --ci)
+    python3 "$scan" --tree "$root" --no-denylist
+    python3 "$scan" --history "$root" --no-denylist
+    ;;
+  all)
+    run_gitleaks
+    python3 "$scan" --tree "$root"
+    python3 "$scan" --history "$root"
+    ;;
+  *)
+    echo "usage: scripts/leak-check [--staged|--ci]" >&2
+    exit 2
+    ;;
+esac

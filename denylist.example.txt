@@ -1,0 +1,7 @@
+# Leak-check denylist format. The real list lives at ~/.config/fleet/denylist.txt (chmod 600)
+# and is never committed. One term per line, matched case-insensitively on word boundaries.
+# Lines starting with # are comments. A line starting with re: is a raw regex.
+Example Customer Inc
+Jane Customerperson
+0000
+re:#cust-[a-z0-9-]+

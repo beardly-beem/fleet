@@ -1,0 +1,79 @@
+{
+  "_comment": "Copy to config.json (bootstrap.sh does this once) and replace every UPPER_CASE or example value. config.json is ignored by git. The _help keys explain each setting and are ignored by the code.",
+  "_help": {
+    "rex_session / chief_window / events_window": "Rex session and window names bin/fleet finds panes by. Keep them unless you change bin/fleet.",
+    "sources": "Watcher sources to poll.",
+    "wake_hours / wake_weekdays": "Local hours [start, end) and weekdays (0 = Monday) when the watcher may wake the chief.",
+    "slack.workspace_url": "Your Slack workspace URL, used to build permalinks.",
+    "slack.channel_prefixes": "Channels whose names start with these are watched (for example customer channels).",
+    "slack.channels": "Extra channel names to watch, without #.",
+    "slack.ignore_user_ids": "Slack user ids whose messages the watcher skips (bots, yourself on a second account).",
+    "slack.bot_channels": "Channel id to channel name for channels where bot posts count (for example an alerts channel).",
+    "slack.channel_filters": "Channel name to the phrases a post must contain to be recorded.",
+    "slack.chloe_user_id": "The Slack user id of the fleet's own bot, so its posts and tags are recognised.",
+    "calendar.calendar_id": "Your work calendar id (usually your work email).",
+    "tasks.nudge_skip": "Task id to {reason, until}: tasks the watcher should not nudge about.",
+    "tasks.default_repo / tasks.lanes": "The main work repo (a tasks.repos name in config.guard.json) and, for each lane, the paths it owns there. Tasks in any other repo go to lane-tools.",
+    "linear": "Your Linear workspace slug (linear.app/<workspace>), default team, and the team keys whose issue ids the board turns into links.",
+    "shared_skills": "Optional: a tasks.repos clone with a skills/ folder, and the skill names bootstrap.sh links from it into ~/.claude/skills.",
+    "publish": "Optional, for bin/publish-page: where aggregate pages go (base_url + prefix), the publish script as a git object in a tasks.repos clone, and a regex for private record links a page may never hold."
+  },
+  "rex_session": "fleet",
+  "chief_window": "chief",
+  "events_window": "chief-events",
+  "startup_wait_seconds": 20,
+  "sources": ["github", "linear", "promises", "slack", "calendar", "tasks", "mail"],
+  "wake_hours": [7, 22],
+  "wake_weekdays": [0, 1, 2, 3, 4],
+  "renag_minutes": 45,
+  "promise_warn_hours": 2,
+  "slack": {
+    "interval_minutes": 15,
+    "workspace_url": "https://YOUR-WORKSPACE.slack.com",
+    "channel_prefixes": ["cust-", "deal-"],
+    "channels": ["agents-example", "team", "product-feedback", "alerts"],
+    "channels_per_search": 15,
+    "ignore_user_ids": ["SLACK_USER_ID_TO_IGNORE"],
+    "chloe_user_id": "FLEET_BOT_SLACK_USER_ID",
+    "bot_channels": {"ALERTS_CHANNEL_ID": "alerts"},
+    "channel_filters": {"alerts": ["Credential Alert", "New Connection"]}
+  },
+  "connector": {"model": "haiku", "max_budget_usd": 0.25},
+  "calendar": {
+    "calendar_id": "you@example.com",
+    "interval_minutes": 30,
+    "window_days": 7,
+    "prep_lead_hours": 14
+  },
+  "tasks": {
+    "max_running": 3,
+    "build_label": "fleet:build",
+    "default_repo": "example-repo",
+    "lanes": {
+      "lane-graph": ["src/models", "src/search"],
+      "lane-sync": ["src/integrations", "src/jobs"],
+      "lane-platform": ["infra", "deploy", ".github"],
+      "lane-surfaces": ["web"]
+    },
+    "stall_running_hours": 2,
+    "stall_pr_working_days": 2,
+    "cleanup_days": 3,
+    "nudge_skip": {}
+  },
+  "mail": {"interval_minutes": 15},
+  "linear": {"workspace": "your-workspace", "default_team": "ENG", "team_keys": ["ENG", "OPS"]},
+  "shared_skills": {"repo": "", "names": []},
+  "publish": {
+    "base_url": "https://pages.example.com/p/",
+    "prefix": "kade",
+    "repo": "example-repo",
+    "script": "origin/main:scripts/publish.py",
+    "record_link_pattern": "app\\.example\\.com/(?:accounts|people|calls)/"
+  },
+  "backup": {
+    "_help": "scripts/backup.sh. recipient is an age public key (age1...). destination is a folder on storage approved for customer data. Never iCloud. Left empty on purpose: backup.sh refuses to run until you set it.",
+    "recipient": "",
+    "destination": "",
+    "keep": 14
+  }
+}

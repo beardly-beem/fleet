@@ -1,0 +1,19 @@
+display_information:
+  name: Chloe
+  description: Chloe, Kade Beem's chief of staff agent. Posts only in channels Kade approves.
+  background_color: "#0e1420"
+features:
+  bot_user:
+    display_name: chloe
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+      - channels:read
+      - channels:history
+      - users:read
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

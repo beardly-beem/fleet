@@ -1,0 +1,6 @@
+interface:
+  display_name: "Code Review Artifact"
+  short_description: "Review code with a plain-English HTML walkthrough"
+  default_prompt: "Use $code-review-artifact to review this pull request and create a plain-English HTML walkthrough."
+policy:
+  allow_implicit_invocation: false

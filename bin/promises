@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Promise log CLI.
+
+  promises list                              open promises, soonest first
+  promises add <what> <YYYY-MM-DDTHH:MM> <for whom>   due time is local
+  promises done <id> [note]
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import fleetlib as fl  # noqa: E402
+
+
+def main(argv: list[str]) -> None:
+    if not argv:
+        fl.die(__doc__)
+    cmd, rest = argv[0], argv[1:]
+
+    if cmd == "list":
+        ps = fl.open_promises()
+        if not ps:
+            print("No open promises.")
+            return
+        now = fl.now()
+        for p in ps:
+            late = "  OVERDUE" if p["due"] < now else ""
+            print(f"{p['id']}  due {p['due']}  for {p['for']}{late}\n    {p['what']}")
+        return
+
+    if cmd == "add":
+        if len(rest) != 3:
+            fl.die("usage: promises add <what> <YYYY-MM-DDTHH:MM> <for whom>")
+        try:
+            p = fl.add_promise(rest[0], rest[1], rest[2])
+        except ValueError as err:
+            fl.die(f"bad due time: {err}")
+        print(p["id"])
+        return
+
+    if cmd == "done":
+        if not rest:
+            fl.die("usage: promises done <id> [note]")
+        try:
+            fl.finish_promise(rest[0], " ".join(rest[1:]))
+        except (KeyError, ValueError) as err:
+            fl.die(str(err).strip("'\""))
+        print(f"done {rest[0]}")
+        return
+
+    fl.die(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

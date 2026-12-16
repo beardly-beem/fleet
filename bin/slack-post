@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Post one message as Chloe (the fleet's Slack bot). The only path that posts with no click from Kade.
+
+Lives in bin/ so the fleet cannot edit it (Kade, 2026-12-03, rules audit S3, S4, S6, S7).
+Refuses a post unless:
+  - the channel is in config.guard.json slack.bot_post_channels (Kade approves each one),
+  - the text starts with "Chloe here, Kade's agent." (the Slack watcher skips Chloe's own posts by it),
+  - the text matches none of config.guard.json secret_patterns and none of its first three
+    commitment_patterns ("I'll send", "we will deliver", "I promise"). Prices, "$" and dates are left to the sweep.
+The bot token comes from 1Password through bin/fleet-secret (Keychain item fleet-slack-bot as a fallback)
+and is never printed. Every post is logged to state/slack-bot.log and shows in the digest.
+
+Usage: slack-post <channel_id> <text file> [--thread <ts>]
+"""
+import json
+import re
+import subprocess
+import sys
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+FLEET = Path(__file__).resolve().parent.parent
+PREFIX = ("Chloe here, Kade's agent.", "Chloe here, Kade’s agent.")
+COMMITMENT_RULES = 3  # the first three commitment_patterns: I'll/we'll send or deliver, I promise or guarantee
+
+
+def op_secret(ref):
+    """Read one secret through bin/fleet-secret (1Password SDK, read-only service account). None on failure."""
+    try:
+        r = subprocess.run([str(FLEET / "bin" / "fleet-secret"), ref], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+
+
+def problem(text, guard):
+    """Why this text may not be posted, or None."""
+    if not text or len(text) > 3500:
+        return "message is empty or longer than 3500 characters"
+    if not text.startswith(PREFIX):
+        return "the message must start with \"Chloe here, Kade's agent.\""
+    for pat in guard.get("secret_patterns", []):
+        if re.search(pat, text):
+            return "the message looks like it contains a secret"
+    hits = sorted({m.group(0) for p in guard.get("commitment_patterns", [])[:COMMITMENT_RULES] for m in re.finditer(p, text)})
+    if hits:
+        return "the message commits Kade to something (" + ", ".join(repr(h) for h in hits[:5]) + "). Card it for Kade"
+    return None
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    channel, text_file = sys.argv[1], Path(sys.argv[2])
+    thread = sys.argv[sys.argv.index("--thread") + 1] if "--thread" in sys.argv else None
+    guard = json.loads((FLEET / "config.guard.json").read_text())
+    allowed = guard.get("slack", {}).get("bot_post_channels", {})
+    if channel not in allowed:
+        sys.exit(f"refused: {channel} is not in config.guard.json slack.bot_post_channels")
+    text = text_file.read_text().strip()
+    why = problem(text, guard)
+    if why:
+        sys.exit(f"refused: {why}")
+    if "--check" in sys.argv:
+        print(f"ok: would post {len(text)} characters to {allowed[channel]}")
+        return
+    token = op_secret("op://Shared with Chloe/Chloe Keys/Slack bot token") or subprocess.run(
+        ["security", "find-generic-password", "-s", "fleet-slack-bot", "-a", "chloe", "-w"],
+        capture_output=True, text=True).stdout.strip()
+    if not token.startswith("xoxb-"):
+        sys.exit("refused: no bot token in 1Password (Chloe Keys) or Keychain item fleet-slack-bot")
+    body = {"channel": channel, "text": text, "unfurl_links": False}
+    if thread:
+        body["thread_ts"] = thread
+    req = urllib.request.Request("https://slack.com/api/chat.postMessage", data=json.dumps(body).encode(),
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=utf-8"})
+    res = json.loads(urllib.request.urlopen(req, timeout=30).read())
+    with open(FLEET / "state" / "slack-bot.log", "a") as log:
+        log.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "channel": channel, "ok": res.get("ok"),
+                              "ts": res.get("ts"), "error": res.get("error"), "chars": len(text)}) + "\n")
+    if not res.get("ok"):
+        sys.exit(f"slack error: {res.get('error')}")
+    print(f"posted to {allowed[channel]} ts={res['ts']}")
+
+
+if __name__ == "__main__":
+    main()

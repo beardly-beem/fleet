@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Publish an aggregate page to <publish.base_url><publish.prefix>/<slug>/ (D-127).
+
+  bin/publish-page <out/pages/.../index.html> <slug> [--check-only]
+
+Refuses pages that hold record links, email addresses, Claude session links or quotes; those
+stay private artifacts (D-016). Replaces an existing page only if this script published it.
+
+Config `publish` (config.json): base_url, prefix, the work repo (`repo`, a tasks.repos name) and
+`script` (a git object such as origin/main:path/to/publish.py) whose `put` and `get` commands
+upload and read back a page, and `record_link_pattern`, a regex for links to private records.
+"""
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+FLEET = Path(__file__).resolve().parents[1]
+CFG = json.loads((FLEET / "config.json").read_text()).get("publish", {}) if (FLEET / "config.json").exists() else {}
+PAGES = FLEET / "out" / "pages"
+LOG = FLEET / "state" / "published.jsonl"
+PUBLISH_REPO = FLEET / "repos" / CFG.get("repo", "example-repo")
+PUBLISH_SRC = CFG.get("script", "origin/main:scripts/publish.py")
+BASE = CFG.get("base_url", "https://pages.example.com/p/")
+PREFIX = CFG.get("prefix", "kade")
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
+BLOCKED = [
+    *([(re.compile(CFG["record_link_pattern"], re.I), "a link to a private record")] if CFG.get("record_link_pattern") else []),
+    (re.compile(r"lightning\.force\.com|salesforce\.com/", re.I), "a Salesforce link"),
+    (re.compile(r"claude\.ai/(?:code/)?(?:session|chat)", re.I), "a Claude session link"),
+    (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "an email address"),
+    (re.compile(r"<blockquote", re.I), "a quote block"),
+]
+
+
+def problems(text: str) -> list[str]:
+    found = []
+    for pattern, what in BLOCKED:
+        hit = pattern.search(text)
+        if hit:
+            found.append(f"{what}: {hit.group(0)[:60]}")
+    return found
+
+
+def published_by_us(path: str) -> bool:
+    if not LOG.exists():
+        return False
+    return any(json.loads(line).get("path") == path for line in LOG.read_text().splitlines() if line.strip())
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("file")
+    ap.add_argument("slug")
+    ap.add_argument("--check-only", action="store_true", help="run the content checks and stop")
+    args = ap.parse_args()
+
+    page = Path(args.file).resolve()
+    if PAGES.resolve() not in page.parents or not page.is_file():
+        sys.exit(f"refused: the page must be a file under {PAGES}")
+    if not SLUG.match(args.slug):
+        sys.exit("refused: slug must be lowercase letters, digits and dashes")
+    raw = page.read_bytes()
+    found = problems(raw.decode("utf-8", "replace"))
+    if found:
+        sys.exit("refused, this page belongs on a private artifact (D-016):\n  " + "\n  ".join(found))
+    path = f"{PREFIX}/{args.slug}/index.html"
+    if args.check_only:
+        print(f"checks pass for {page.name} -> {BASE}{PREFIX}/{args.slug}/")
+        return
+
+    with tempfile.TemporaryDirectory() as tmp:
+        script = Path(tmp) / "publish.py"
+        show = subprocess.run(["git", "-C", str(PUBLISH_REPO), "show", PUBLISH_SRC], capture_output=True, text=True)
+        if show.returncode != 0:
+            sys.exit(f"could not read the publish script {PUBLISH_SRC}: {show.stderr.strip()[:200]}")
+        script.write_text(show.stdout)
+        put = [sys.executable, str(script), "put", str(page), path, "--content-type", "text/html; charset=utf-8"]
+        if published_by_us(path):
+            put.append("--replace")
+        run = subprocess.run(put, capture_output=True, text=True)
+        if run.returncode != 0:
+            sys.exit(f"upload failed: {(run.stderr or run.stdout).strip()[:400]}")
+        back = Path(tmp) / "back.html"
+        get = subprocess.run([sys.executable, str(script), "get", path, "-o", str(back)], capture_output=True, text=True)
+        if get.returncode != 0 or not back.exists() or back.read_bytes() != raw:
+            sys.exit(f"uploaded, but the read-back did not match: {(get.stderr or get.stdout).strip()[:300]}")
+
+    url = f"{BASE}{PREFIX}/{args.slug}/"
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    with LOG.open("a") as f:
+        f.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "path": path, "url": url,
+                            "file": str(page), "sha256": hashlib.sha256(raw).hexdigest()}) + "\n")
+    print(f"published and verified: {url}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Task ledger CLI for engineering work.
+
+  tasks new <LINEAR-ID> [--repo R] [--lane L] [--dry-run]   create a proposed task from a Linear issue
+  tasks list [--all]                                        tasks not done or cancelled (--all for every task)
+  tasks show <id>                                           one task with its history
+  tasks assign <id> [--repo R] [--lane L]                   set repo or lane while proposed
+  tasks status <id> "<text>"                                implementer status: what happened, what is next
+  tasks plan-ready <id>                                     the plan is written at out/plans/<id>.md
+  tasks ready <id>                                          implementer finished: running -> needs_review
+  tasks start <id>                                          dispatcher only: approved -> running
+  tasks repos-sync                                          clone missing fleet repos (blobless) and fetch the rest
+
+Board actions (Kade's click is the approval):
+  tasks approve <id>                                        proposed -> approved
+  tasks push <id> [--dry-run]                               push the branch, open a draft PR: needs_review -> pr_open
+  tasks send-back <id> "<note>"                             needs_review, pr_open or stalled -> running, note goes to the implementer
+  tasks cancel <id> ["<note>"]                              any -> cancelled
+"""
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import fleetlib as fl  # noqa: E402
+import tasks as tk  # noqa: E402
+
+
+def opts(rest: list[str], names: tuple[str, ...]) -> tuple[list[str], dict]:
+    pos, found = [], {}
+    i = 0
+    while i < len(rest):
+        a = rest[i]
+        if a.startswith("--") and a[2:] in names:
+            if a[2:] == "dry-run" or a[2:] == "all":
+                found[a[2:]] = True
+            else:
+                if i + 1 >= len(rest):
+                    fl.die(f"{a} needs a value")
+                found[a[2:]] = rest[i + 1]
+                i += 1
+        else:
+            pos.append(a)
+        i += 1
+    return pos, found
+
+
+def line(t: dict) -> str:
+    bits = [t["id"], f"{t['state']:<12}", t["linear"], t.get("lane") or "-", t["repo"], t["title"][:60]]
+    out = "  ".join(bits)
+    if t.get("last_status"):
+        out += f"\n    status ({t['last_status_at']}): {t['last_status'][:160]}"
+    if t.get("pr"):
+        out += f"\n    {t['pr']}"
+    return out
+
+
+def one(rest: list[str], usage: str) -> str:
+    if len(rest) < 1:
+        fl.die(f"usage: tasks {usage}")
+    tk.role_check(rest[0])
+    return rest[0]
+
+
+def main(argv: list[str]) -> None:
+    if not argv:
+        fl.die(__doc__)
+    cmd, rest = argv[0], argv[1:]
+
+    if cmd == "new":
+        pos, o = opts(rest, ("repo", "lane", "dry-run"))
+        if len(pos) != 1:
+            fl.die("usage: tasks new <LINEAR-ID> [--repo R] [--lane L] [--dry-run]")
+        issue = tk.fetch_issue(pos[0])
+        if o.get("dry-run"):
+            print(json.dumps(tk.new_record(issue, o.get("repo"), o.get("lane")), indent=2))
+            return
+        t = tk.create(issue, o.get("repo"), o.get("lane"))
+        print(t["id"])
+        return
+
+    if cmd == "list":
+        _, o = opts(rest, ("all",))
+        ts = sorted(tk.task_state().values(), key=lambda t: t["at"])
+        if not o.get("all"):
+            ts = [t for t in ts if t["state"] not in tk.TERMINAL]
+        if not ts:
+            print("No tasks.")
+        for t in ts:
+            print(line(t))
+        return
+
+    if cmd == "show":
+        print(json.dumps(tk.get(one(rest, "show <id>")), indent=2))
+        return
+
+    if cmd == "assign":
+        pos, o = opts(rest, ("repo", "lane"))
+        tid = one(pos, "assign <id> [--repo R] [--lane L]")
+        t = tk.get(tid)
+        if t["state"] != "proposed":
+            fl.die(f"{tid} is {t['state']}; repo and lane can only change while proposed")
+        fields = {}
+        if o.get("repo"):
+            tk.repo_config(o["repo"])
+            fields["repo"] = o["repo"]
+        if o.get("lane"):
+            if o["lane"] not in tk.LANES:
+                fl.die(f"lane must be one of {', '.join(tk.LANES)}")
+            fields["lane"] = o["lane"]
+        if not fields:
+            fl.die("give --repo and/or --lane")
+        tk.set_fields(tid, **fields)
+        print(f"{tid}: " + ", ".join(f"{k}={v}" for k, v in fields.items()))
+        return
+
+    if cmd == "status":
+        if len(rest) < 2:
+            fl.die('usage: tasks status <id> "<what happened, what is next>"')
+        tid = one(rest, "status <id> <text>")
+        t = tk.add_status(tid, " ".join(rest[1:]))
+        print(f"{tid} ({t['state']}): status recorded")
+        return
+
+    if cmd == "plan-ready":
+        tid = one(rest, "plan-ready <id>")
+        t = tk.get(tid)
+        if t["state"] != "proposed":
+            fl.die(f"{tid} is {t['state']}, not proposed")
+        if not tk.plan_path(tid).exists():
+            fl.die(f"write the plan to {tk.plan_path(tid)} first")
+        if not t.get("lane"):
+            fl.die(f"{tid} has no lane; run bin/tasks assign {tid} --lane <lane>")
+        tk.set_fields(tid, plan=str(tk.plan_path(tid)))
+        tk.add_status(tid, "plan ready for review")
+        fl.add_events([{
+            "source": "tasks", "kind": "plan_ready",
+            "title": f"Plan ready for {t['linear']} {t['title']} ({tid}, {t['lane']}). Card it with an Approve plan choice.",
+            "url": t["url"], "key": f"tasks|plan_ready|{tid}|{fl.now()}",
+            "detail": str(tk.plan_path(tid)),
+        }])
+        print(f"{tid}: plan recorded, waiting for Kade's approval")
+        return
+
+    if cmd == "ready":
+        tid = one(rest, "ready <id>")
+        if not tk.result_path(tid).exists():
+            fl.die(f"write {tk.result_path(tid)} first")
+        t = tk.move(tid, "needs_review", "implementer", "implementation finished")
+        fl.add_events([{
+            "source": "tasks", "kind": "needs_review",
+            "title": f"{t['linear']} {t['title']} ({tid}) is ready for review. Card it with Push and Send back choices.",
+            "url": t["url"], "key": f"tasks|needs_review|{tid}|{fl.now()}",
+            "detail": str(tk.result_path(tid)),
+        }])
+        print(f"{tid}: needs_review")
+        return
+
+    if cmd == "repos-sync":
+        for name in tk.tasks_config().get("repos", {}):
+            try:
+                print(tk.sync_repo(name))
+            except RuntimeError as err:
+                print(f"{name}: {err}")
+        return
+
+    if cmd == "start":
+        t = tk.start(one(rest, "start <id>"))
+        print(f"{t['id']}: running in {t['worktree']}")
+        return
+
+    if cmd == "approve":
+        t = tk.approve(one(rest, "approve <id>"))
+        print(f"{t['id']}: approved; the dispatcher starts it on its next run")
+        return
+
+    if cmd == "push":
+        pos, o = opts(rest, ("dry-run",))
+        tid = one(pos, "push <id> [--dry-run]")
+        res = tk.push(tid, dry_run=bool(o.get("dry-run")))
+        if o.get("dry-run"):
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"{tid}: pr_open {res['pr']}")
+        return
+
+    if cmd == "push-onto":
+        if len(rest) < 3:
+            fl.die("usage: tasks push-onto <id> <branch> <lease-sha> [pr-url]")
+        t = tk.push_onto(rest[0], rest[1], rest[2], rest[3] if len(rest) > 3 else "")
+        print(f"{t['id']}: pr_open, force-pushed onto {rest[1]}")
+        return
+
+    if cmd == "send-back":
+        if len(rest) < 2:
+            fl.die('usage: tasks send-back <id> "<note>"')
+        tid = one(rest, "send-back <id> <note>")
+        tk.send_back(tid, " ".join(rest[1:]))
+        print(f"{tid}: running again")
+        return
+
+    if cmd == "cancel":
+        tid = one(rest, "cancel <id> [note]")
+        tk.cancel(tid, " ".join(rest[1:]))
+        print(f"{tid}: cancelled")
+        return
+
+    fl.die(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (KeyError, ValueError, RuntimeError, PermissionError, OSError) as err:
+        fl.die(str(err).strip("'\""))

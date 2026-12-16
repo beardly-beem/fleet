@@ -1,0 +1,49 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(~/fleet/bin/tasks status:*)",
+      "Bash(~/fleet/bin/tasks show:*)",
+      "Bash(~/fleet/bin/tasks ready:*)",
+      "Bash(git commit:*)",
+      "Bash(git add:*)"
+    ],
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr merge:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 \"$FLEET_ROOT/hooks/guard.py\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 \"$FLEET_ROOT/hooks/stop_gate.py\" --turn-start"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 \"$FLEET_ROOT/hooks/stop_gate.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

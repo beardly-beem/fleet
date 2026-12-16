@@ -1,0 +1,51 @@
+# Fleet template: code and config examples only. Data, outputs, clones and secrets stay out.
+# At least as strict as the live fleet's .gitignore, plus the template's own rules.
+state/
+work/
+repos/
+accounts/
+backups/
+*.bak*
+*.orig
+.DS_Store
+__pycache__/
+*.pyc
+.ruff_cache/
+.claude/settings.local.json
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.age
+*.tar
+*.tar.gz
+*.tgz
+.venv-secrets/
+.venv-slack/
+# Real config holds ids, emails and hosts. Only the examples are tracked.
+config.json
+config.guard.json
+# out/ is data, except the few helper scripts the fleet runs from there.
+out/*
+!out/board/
+out/board/*
+!out/board/card_reply.py
+!out/board/chat_reply.py
+!out/slack/
+out/slack/*
+!out/slack/post.py
+!out/slack/manifest.yaml
+!out/tools/
+out/tools/*
+!out/tools/session_digest.py
+# memory/ is personal. Only the skeleton files are tracked.
+memory/*
+!memory/persona.md
+!memory/persona-history.md
+!memory/rules.md
+!memory/facts.md
+!memory/decisions.md
+!memory/corrections.md
+# The real leak-check denylist never lives in the repo.
+denylist.txt

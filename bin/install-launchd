@@ -1,0 +1,33 @@
+#!/bin/zsh
+# Render and load (or reload) the fleet's launchd jobs from launchd/*.plist.tmpl.
+# {{FLEET}} becomes this checkout's path and {{HOME}} your home folder.
+#   bin/install-launchd          render, install and load
+#   bin/install-launchd remove   unload and remove
+#   bin/install-launchd render   print the rendered plists, change nothing
+# Jobs in launchd/optional/ (the nightly backup) are not installed here. See scripts/backup.sh.
+set -euo pipefail
+here=${0:A:h:h}
+dest=~/Library/LaunchAgents
+uid=$(id -u)
+
+render() { sed -e "s|{{FLEET}}|$here|g" -e "s|{{HOME}}|$HOME|g" "$1"; }
+
+if [[ ${1:-} == render ]]; then
+  for tmpl in "$here"/launchd/*.plist.tmpl; do echo "== ${tmpl:t}"; render "$tmpl"; done
+  exit 0
+fi
+
+mkdir -p "$dest" "$here/state"
+for tmpl in "$here"/launchd/*.plist.tmpl; do
+  label=${${tmpl:t}%.plist.tmpl}
+  launchctl bootout "gui/$uid/$label" 2>/dev/null || true
+  rm -f "$dest/$label.plist"
+  if [[ ${1:-} != remove ]]; then
+    render "$tmpl" > "$dest/$label.plist"
+    plutil -lint "$dest/$label.plist" >/dev/null
+    launchctl bootstrap "gui/$uid" "$dest/$label.plist"
+    echo "loaded $label"
+  else
+    echo "removed $label"
+  fi
+done

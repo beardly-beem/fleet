@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Leak gate on every commit. bootstrap.sh points core.hooksPath here.
+set -euo pipefail
+exec "$(git rev-parse --show-toplevel)/scripts/leak-check" --staged

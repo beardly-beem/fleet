@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Event log CLI.
+
+  events open                              list every open event; "(new)" marks ones not yet delivered
+  events show <id>                         print one event with its history
+  events close <id> <disposition> <note>   close an event; dispositions are fixed
+  events add <source> <kind> <title> [url] record an event found during a digest
+  events stats [--days N]                  closed events by disposition and by source/kind, plus board actions
+"""
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import fleetlib as fl  # noqa: E402
+
+
+def main(argv: list[str]) -> None:
+    if not argv:
+        fl.die(__doc__)
+    cmd, rest = argv[0], argv[1:]
+
+    if cmd == "open":
+        evs = fl.open_events()
+        if not evs:
+            print("No open events.")
+            return
+        for e in evs:
+            flag = "" if e["delivered_at"] else " (new)"
+            print(f"{e['id']}  {e['at']}  [{e['source']}/{e['kind']}]{flag}  {e['title']}")
+            if e["url"]:
+                print(f"    {e['url']}")
+            if e["detail"]:
+                print(f"    {e['detail']}")
+        print(f"\n{len(evs)} open. Close each with: bin/events close <id> <{'|'.join(fl.DISPOSITIONS)}> \"note\"")
+        return
+
+    if cmd == "show":
+        if len(rest) != 1:
+            fl.die("usage: events show <id>")
+        e = fl.event_state().get(rest[0])
+        if not e:
+            fl.die(f"no event {rest[0]}")
+        print(json.dumps(e, indent=2))
+        return
+
+    if cmd == "close":
+        if len(rest) < 3:
+            fl.die(f"usage: events close <id> <{'|'.join(fl.DISPOSITIONS)}> <note>")
+        try:
+            fl.close_event(rest[0], rest[1], " ".join(rest[2:]))
+        except (KeyError, ValueError) as err:
+            fl.die(str(err).strip("'\""))
+        print(f"closed {rest[0]} as {rest[1]}")
+        return
+
+    if cmd == "add":
+        if len(rest) < 3:
+            fl.die("usage: events add <source> <kind> <title> [url]")
+        url = rest[3] if len(rest) > 3 else ""
+        added = fl.add_events([{"source": rest[0], "kind": rest[1], "title": rest[2], "url": url, "key": url}])
+        if not added:
+            print("already recorded (same url)")
+            return
+        fl.mark_delivered([added[0]["id"]])
+        print(added[0]["id"])
+        return
+
+    if cmd == "stats":
+        from datetime import datetime, timedelta, timezone
+
+        days = int(rest[rest.index("--days") + 1]) if "--days" in rest else 1
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        by_disp: dict[str, int] = {}
+        by_kind: dict[str, dict[str, int]] = {}
+        board: list[str] = []
+        for e in fl.event_state().values():
+            if not e["closed"] or e["closed"]["at"] < since:
+                continue
+            d = e["closed"]["disposition"]
+            by_disp[d] = by_disp.get(d, 0) + 1
+            k = f"{e['source']}/{e['kind']}"
+            by_kind.setdefault(k, {})[d] = by_kind.setdefault(k, {}).get(d, 0) + 1
+            if e["source"] == "board" and e["kind"] in ("dismiss", "done", "choice", "reply"):
+                board.append(f"{e['kind']}: {e['title'][:110]}")
+        print(json.dumps({"since": since, "closed": by_disp, "by_source_kind": by_kind,
+                          "board_actions": board, "open": len(fl.open_events())}, indent=2))
+        return
+
+    fl.die(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

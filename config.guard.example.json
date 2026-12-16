@@ -1,0 +1,71 @@
+{
+  "_comment": "Copy to config.guard.json (bootstrap.sh does this once and fills {{HOME}}), then replace every UPPER_CASE or example value. Only Kade edits config.guard.json: the hooks and the send path trust it. It is ignored by git.",
+  "_help": {
+    "board_approval_key": "Public key of the Mac app's Touch ID approval key. Get it with: FleetApp --approval-key (prints the JSON line to paste here).",
+    "secret_patterns": "Regexes a draft, post or Linear text may never match.",
+    "commitment_patterns": "Regexes that mark a draft as committing Kade to something. Those need his click.",
+    "claude_bin / rex_bin": "Absolute paths to the claude and rex CLIs.",
+    "linear_keychain_service": "Keychain service name holding the watcher's Linear API key.",
+    "mail.account / calendar.internal_domains": "Your work mailbox and the email domains that count as internal.",
+    "slack.bot_post_channels": "Channel or DM id to label: the only places bin/slack-post may post.",
+    "slack.user_id": "Your own Slack user id.",
+    "slack.alert_channel_id": "The alerts channel where the fleet may add a white_check_mark reaction.",
+    "crm_connector": "Your CRM or call-record connector: its display name, the prefix its tool names start with, and its write tools the guard blocks. The accounts and prep agents list its read tools as mcp__claude_ai_CRM__*, see the bootstrap checklist.",
+    "github.org": "The GitHub org whose PRs the watcher follows and the board may comment on.",
+    "tasks.repos": "Work repos cloned into repos/ by bootstrap.sh and bin/tasks repos-sync.",
+    "onepassword_vault": "1Password vault the fleet's service account reads (bin/fleet-secret).",
+    "board_extra_hosts / board_remote_bind / board_remote_clients": "Optional phone access over Tailscale: your Mac's tailnet name and IP, and the phone's IP. Leave empty for loopback only."
+  },
+  "board_approval_key": "PASTE_FROM_FleetApp_--approval-key",
+  "secret_patterns": [
+    "AKIA[0-9A-Z]{16}",
+    "\\bsk-[A-Za-z0-9_-]{20,}",
+    "\\bgh[pousr]_[A-Za-z0-9]{30,}",
+    "\\bxox[abpr]-[A-Za-z0-9-]{10,}",
+    "\\blin_api_[A-Za-z0-9]{20,}",
+    "-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    "op://",
+    "(?i)\\b(password|passwd|api[_ -]?key|secret|token)\\s*[:=]\\s*\\S{6,}"
+  ],
+  "commitment_patterns": [
+    "(?i)\\bI(?:'ll| will) (?:have|get|send|deliver|ship|finish)\\b",
+    "(?i)\\bwe(?:'ll| will) (?:have|get|send|deliver|ship|finish)\\b",
+    "(?i)\\b(?:I|we) (?:promise|guarantee|commit to)\\b",
+    "(?i)\\bby (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|eod|end of (?:day|week)|next week)\\b",
+    "(?i)\\b(?:discount|pricing|price|contract terms|SLA)\\b",
+    "\\$\\s?\\d[\\d,.]*k?"
+  ],
+  "claude_bin": "{{HOME}}/.local/bin/claude",
+  "rex_bin": "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex",
+  "chief_permission_mode": "auto",
+  "linear_keychain_service": "fleet-linear",
+  "board_port": 4317,
+  "calendar": {"internal_domains": ["example.com"]},
+  "mail": {"internal_domains": ["example.com"], "account": "you@example.com"},
+  "slack": {
+    "bot_post_channels": {
+      "AGENTS_CHANNEL_ID": "#agents-example",
+      "TEAM_CHANNEL_ID": "#team",
+      "DM_WITH_YOU_CHANNEL_ID": "DM with Kade"
+    },
+    "user_id": "YOUR_SLACK_USER_ID",
+    "alert_channel_id": "ALERTS_CHANNEL_ID"
+  },
+  "github": {"org": "YOUR-ORG"},
+  "crm_connector": {"name": "YOUR_CRM", "tool_prefix": "mcp__claude_ai_CRM__", "blocked_tools": ["send_feedback"]},
+  "tasks": {
+    "permission_mode": "auto",
+    "repos": {
+      "example-repo": {
+        "remote": "https://github.com/YOUR-ORG/example-repo.git",
+        "gh": "YOUR-ORG/example-repo",
+        "path": "~/fleet/repos/example-repo",
+        "default_branch": "main"
+      }
+    }
+  },
+  "onepassword_vault": "Shared with Chloe",
+  "board_extra_hosts": [],
+  "board_remote_bind": "",
+  "board_remote_clients": []
+}

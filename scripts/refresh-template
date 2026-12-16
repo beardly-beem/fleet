@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Refresh the fleet and fleet-mac template repos from the live folders (fleet-mac from its committed HEAD, so work in progress is never copied).
+
+Usage: scripts/refresh-template [--apply [--reviewed]] [--mac DIR] [--fleet-live DIR] [--mac-live DIR]
+Each repo keeps scripts/template-manifest.txt, one tab-separated line per path: `mirror - <path>`
+(copied from live on refresh), `curated <live blob or -> <path>` (never overwritten; when the live
+file no longer matches the recorded blob it prints "review by hand") and `dir - <dir>/` (live files
+under it that the template lacks are new-file candidates, kept only when not gitignored in either
+folder and clean under the leak scan). The default run is a dry run that writes nothing. --apply
+copies mirrored and new files, removes mirrored files deleted live, runs scripts/leak-check on the
+whole repo and commits only if it passes (on a failure it undoes its own copies), then prints the
+push commands; it never pushes. A repo
+with "review by hand" files is left untouched until you merge them into the template yourself and
+add --reviewed, which records their live blobs and commits your edits with the refresh. --init builds a missing manifest once: a file is mirror when it matches
+live now, or matches a committed live version of that path, and is outside memory/.
+"""
+import argparse
+import datetime
+import hashlib
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+MANIFEST = "scripts/template-manifest.txt"
+TRAILER = ("Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+           "Claude-Session: https://claude.ai/code/session_01Apj2wbRXAncHu9knrh1yaE")
+ALWAYS_CURATED = ("memory/",)
+
+
+def git(repo, *args, stdin=None, check=True):
+    return subprocess.run(["git", "-C", str(repo), *args], input=stdin, capture_output=True,
+                          text=True, check=check).stdout
+
+
+def blob(path):
+    data = path.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+class Live:
+    """A live folder's committed HEAD. Uncommitted work in progress is never copied."""
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.files = {}
+        for line in git(root, "ls-tree", "-r", "--full-tree", "HEAD").splitlines():
+            meta, path = line.split("\t", 1)
+            mode, _, digest = meta.split()
+            self.files[path] = (mode, digest)
+
+    def __truediv__(self, path):
+        return LiveFile(self, path)
+
+
+class LiveFile:
+    def __init__(self, live, path):
+        self.live, self.path = live, path
+
+    def is_file(self):
+        return self.path in self.live.files
+
+    def read_bytes(self):
+        return subprocess.run(["git", "-C", str(self.live.root), "cat-file", "blob",
+                               self.live.files[self.path][1]], capture_output=True, check=True).stdout
+
+    def blob(self):
+        return self.live.files[self.path][1]
+
+    def copy_to(self, dest):
+        dest.write_bytes(self.read_bytes())
+        dest.chmod(0o755 if self.live.files[self.path][0] == "100755" else 0o644)
+
+
+class WorkTree:
+    """A live folder's files on disk, for a folder where finished work is not always committed."""
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.files = git(root, "ls-files", "--cached", "--others", "--exclude-standard").splitlines()
+
+    def __truediv__(self, path):
+        return WorkFile(self.root / path)
+
+
+class WorkFile(type(Path())):
+    def blob(self):
+        return blob(self)
+
+    def copy_to(self, dest):
+        shutil.copy2(self, dest)
+
+
+def read_manifest(repo):
+    entries, dirs = {}, []
+    for line in (repo / MANIFEST).read_text().splitlines():
+        tag, digest, path = line.split("\t")
+        if tag == "dir":
+            dirs.append(path)
+        else:
+            entries[path] = [tag, digest]
+    return entries, dirs
+
+
+def write_manifest(repo, entries, dirs):
+    lines = [f"dir\t-\t{d}" for d in sorted(dirs)]
+    lines += [f"{tag}\t{digest}\t{path}" for path, (tag, digest) in sorted(entries.items())]
+    (repo / MANIFEST).write_text("\n".join(lines) + "\n")
+
+
+def init_manifest(repo, live, dirs):
+    """Classify every tracked file against live, with the live blob as of the template's last commit."""
+    snapshot = int(git(repo, "log", "-1", "--format=%ct"))
+    at_snapshot = git(live, "rev-list", "-1", f"--before={snapshot}", "HEAD").strip()
+    history = set(git(live, "log", "--all", "--raw", "--no-abbrev", "--format=").split("\n"))
+    history = {(f.split()[3], f.split("\t")[-1]) for f in history if f.startswith(":")}
+    entries = {}
+    for path in git(repo, "ls-files").splitlines():
+        if path == MANIFEST:
+            continue
+        mine, theirs = repo / path, live / path
+        same = theirs.is_file() and mine.read_bytes() == theirs.read_bytes()
+        mirror = not path.startswith(ALWAYS_CURATED) and (same or (blob(mine), path) in history)
+        digest = "-"
+        if not mirror and theirs.is_file():
+            digest = blob(theirs)
+            if theirs.stat().st_mtime > snapshot:  # changed after the snapshot: use the committed version
+                digest = git(live, "rev-parse", "-q", "--verify", f"{at_snapshot}:{path}",
+                             check=False).strip() or "-"
+        entries[path] = ["mirror" if mirror else "curated", digest]
+    write_manifest(repo, entries, dirs)
+
+
+def leak_hits(repo, live, paths):
+    """Per-file leak scan with the repo's own scanner and the local denylist."""
+    spec = importlib.util.spec_from_file_location("leak_scan", repo / "scripts" / "leak_scan.py")
+    leak_scan = importlib.util.module_from_spec(spec)
+    sys.dont_write_bytecode = True
+    spec.loader.exec_module(leak_scan)
+    deny = Path(os.environ.get("LEAKCHECK_DENYLIST", leak_scan.DEFAULT_DENYLIST)).expanduser()
+    if not deny.exists():
+        sys.exit(f"refresh-template: no denylist at {deny}")
+    rules, allow = leak_scan.load_denylist(deny), leak_scan.load_allow(repo)
+    hits = {}
+    for path in paths:
+        report, data = [], (live / path).read_bytes()
+        leak_scan.scan_text(path, path, rules, allow, report)
+        if Path(path).suffix.lower() not in leak_scan.SKIP_SUFFIXES and b"\0" not in data[:8000]:
+            leak_scan.scan_text(path, data.decode("utf-8", "replace"), rules, allow, report)
+        if report:
+            hits[path] = report
+    return hits
+
+
+def plan(repo, live, entries, dirs):
+    p = {"update": [], "review": [], "deleted": [], "new": [], "skipped": []}
+    for path, (tag, digest) in sorted(entries.items()):
+        theirs = live / path
+        if tag == "mirror" and not theirs.is_file():
+            p["deleted"].append(path)
+        elif tag == "mirror" and theirs.read_bytes() != (repo / path).read_bytes():
+            p["update"].append(path)
+        elif tag == "curated" and theirs.is_file() and theirs.blob() != digest:
+            p["review"].append(path)
+    fresh = [f for f in live.files if f.startswith(tuple(dirs)) and f not in entries and f != MANIFEST]
+    ignored = set(git(repo, "check-ignore", "--no-index", "--stdin", stdin="\n".join(fresh), check=False).splitlines())
+    fresh = [f for f in fresh if f not in ignored]
+    hits = leak_hits(repo, live, fresh)
+    p["new"] = [f for f in fresh if f not in hits]
+    p["skipped"] = [f"{f} (leak scan: {len(hits[f])} hit(s), first {hits[f][0]})" for f in fresh if f in hits]
+    return p
+
+
+def show(name, p):
+    labels = {"update": "copy from live", "new": "new file, add as mirror", "deleted": "deleted live",
+              "review": "review by hand", "skipped": "new file, skipped"}
+    print(f"== {name}")
+    for key, label in labels.items():
+        for path in p[key]:
+            print(f"  {label}: {path}")
+    if not any(p.values()):
+        print("  nothing to do")
+
+
+def restore(repo, paths):
+    """Put back the committed version of each path, or remove it when HEAD has none."""
+    for path in paths:
+        old = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{path}"], capture_output=True)
+        if old.returncode == 0:
+            (repo / path).write_bytes(old.stdout)
+        else:
+            (repo / path).unlink(missing_ok=True)
+
+
+def apply(repo, live, entries, dirs, p, reviewed):
+    if p["review"] and not reviewed:
+        print(f"  not applied: merge the review-by-hand files into {repo}, then rerun with --apply --reviewed")
+        return False
+    written = p["update"] + p["new"] + p["deleted"]
+    if not written + p["review"]:
+        return False
+    for path in p["update"] + p["new"]:
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (live / path).copy_to(repo / path)
+        entries[path] = ["mirror", "-"]
+    for path in p["deleted"]:
+        (repo / path).unlink()
+        del entries[path]
+    for path in p["review"]:
+        entries[path][1] = (live / path).blob()
+    write_manifest(repo, entries, dirs)
+    if subprocess.run(["scripts/leak-check"], cwd=repo).returncode != 0:
+        restore(repo, written + [MANIFEST])
+        print(f"  leak gate failed in {repo}: copies undone, nothing committed. Fix the hits and rerun.")
+        return False
+    git(repo, "add", "-A", "--", MANIFEST, *written, *p["review"])
+    n = len(written) + len(p["review"])
+    msg = f"Template refresh {datetime.date.today()}: {n} files\n\n{TRAILER}\n"
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", msg], check=True)
+    return True
+
+
+def main():
+    here = Path(__file__).resolve().parent.parent
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--reviewed", action="store_true", help="the review-by-hand files are merged")
+    ap.add_argument("--init", action="store_true", help="build missing manifests, then dry run")
+    ap.add_argument("--mac", type=Path, default=here.parent / "fleet-mac", help="fleet-mac template repo")
+    ap.add_argument("--fleet-live", type=Path, default=Path.home() / "fleet")
+    ap.add_argument("--mac-live", type=Path, default=Path.home() / "fleet-mac")
+    args = ap.parse_args()
+    # fleet-mac is copied from its committed HEAD because builders edit its main checkout while they
+    # work. The fleet folder is copied from disk because its finished changes are not always committed.
+    repos = [("fleet", here, args.fleet_live, ["bin/", "board/", "hooks/", "lib/", "watcher/"], WorkTree),
+             ("fleet-mac", args.mac.resolve(), args.mac_live, ["Sources/", "Tests/", "scripts/"], Live)]
+    committed = []
+    for name, repo, live, seed_dirs, source in repos:
+        if not (repo / MANIFEST).exists():
+            if not args.init:
+                sys.exit(f"refresh-template: {repo / MANIFEST} is missing. Run with --init first.")
+            init_manifest(repo, live, seed_dirs)
+        entries, dirs = read_manifest(repo)
+        tags = [tag for tag, _ in entries.values()]
+        print(f"[{name}] {tags.count('mirror')} mirror, {tags.count('curated')} curated, dirs {' '.join(dirs)}")
+        p = plan(repo, source(live), entries, dirs)
+        show(name, p)
+        if args.apply and apply(repo, source(live), entries, dirs, p, args.reviewed):
+            committed.append(repo)
+    if committed:
+        print("Committed. To publish, run:")
+        for repo in committed:
+            print(f"  git -C {repo} push")
+    elif not args.apply:
+        print("Dry run: nothing written. Rerun with --apply to copy, leak-check and commit.")
+
+
+if __name__ == "__main__":
+    main()
