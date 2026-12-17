@@ -43,10 +43,10 @@ curated	-	docs/alert-channel.md
 mirror	-	docs/card-check.md
 curated	5044086319d95a3ed74ab37b96ab646277e9ce0c	docs/implementer.md
 curated	ee4c812cd861b616c492bce829a69d4186624438	docs/jobs/commitment-sweep.md
-curated	e56a6a24a6e51487039704560178e7b4d6afd1d6	docs/jobs/digest.md
+curated	23361312ba1cf95370545902bcc3c060c5cbb3bc	docs/jobs/digest.md
 curated	bd7a46634c515e41f34ad43376a1dc1dd33dc996	docs/jobs/monday-dashboard.md
 mirror	-	docs/jobs/nightly-memory.md
-mirror	-	docs/jobs/usage-digest.md
+curated	47d40d532129598642fac35a024e8c86f2166468	docs/jobs/usage-digest.md
 mirror	-	docs/jobs/weekly-review.md
 curated	98ea4aed0b68c47536b0a438d7c8b36566bb5caa	docs/spec-eng-and-projects.md
 curated	cc41848b5d846d26c9df5c6927844c9c7423074c	hooks/guard.py
@@ -63,12 +63,12 @@ curated	-	launchd/local.fleet.weekly.plist.tmpl
 curated	-	launchd/optional/local.fleet.backup.plist.tmpl
 mirror	-	lib/fleetlib.py
 curated	64d1efdff69e12623f211d97a5cd8b4c123ce45c	lib/tasks.py
-curated	295fd830be94d992e33015f9eefd7a1da58548f8	memory/corrections.md
-curated	81278e55978ad2f48f6ff3842f988257dd3cbbd2	memory/decisions.md
-curated	ee0356e9a80c496a904e498a138e181398b31879	memory/facts.md
+curated	88a91ef43f46d27620513067e006f1b4943d0fc6	memory/corrections.md
+curated	409035774e78762906572ef6a77ea1ca7c1b22df	memory/decisions.md
+curated	95780a39e15744a7f9abbaff6e92c9b8632edbf5	memory/facts.md
 curated	ce037449a7c898ce88e0abde24078fbd10344106	memory/persona-history.md
 curated	936f643d3ade45f32e7e288755afb6e630ff4ea8	memory/persona.md
-curated	892cae71be97daa9d8d3b2df64d09bf78471e5bd	memory/rules.md
+curated	7627c2f96dbeb349de27a1fe1303be05fe47c97d	memory/rules.md
 mirror	-	out/board/card_reply.py
 mirror	-	out/board/chat_reply.py
 mirror	-	out/slack/manifest.yaml
@@ -99,4 +99,4 @@ mirror	-	watcher/tasks_source.py
 curated	a6134e980322ff47e01da248b951d0c7a7929ce1	watcher/test_review_comments.py
 curated	9afadf776f01bea973ea4456ee75b9d472bce9ee	watcher/test_slack_live.py
 mirror	-	watcher/test_tasks_source.py
-curated	15fa4d73c57ece0b32c4a2dbe1fbc4362368ea90	watcher/watch.py
+curated	02906d30869e3679752f201d8573908a2792b21e	watcher/watch.py
