@@ -143,7 +143,9 @@ def poll_github() -> list[dict]:
             notes.append("merge conflict")
         if not notes:
             continue
-        key = f"gh|mine|{pr['url']}|{checks}|{pr['reviewDecision']}|{pr['mergeable']}"
+        # Keyed on the notes, so a PR that stays approved or changes-requested raises one event,
+        # not a new one each time CI goes pending and back.
+        key = f"gh|mine|{pr['url']}|{'+'.join(notes)}"
         items.append(
             {
                 "source": "github",
@@ -324,20 +326,66 @@ SOURCES = {
 
 FAIL_ALERT_AFTER = 3
 
+# Sources that run through headless Claude connectors. When headless Claude loses its
+# sign-in, every call in each of them times out.
+CONNECTOR_SOURCES = ("mail", "slack", "calendar")
+SIGNIN_WINDOW_MIN = 20
+
+
+def all_calls_timed_out(err: Exception) -> bool:
+    parts = str(err).split(" || ")
+    return all(p.rstrip().endswith("timed out") for p in parts)
+
+
+def signin_lost(ws: dict, name: str, err: Exception) -> dict | None:
+    """Return one sign-in event once two connector sources time out on every call within 20 minutes."""
+    timeouts = ws.setdefault("connector_timeouts", {})
+    if name not in CONNECTOR_SOURCES or not all_calls_timed_out(err):
+        timeouts.pop(name, None)
+        return None
+    now = datetime.now(timezone.utc)
+    timeouts[name] = now.isoformat()
+    recent = [
+        n for n, t in timeouts.items()
+        if (now - datetime.fromisoformat(t)).total_seconds() <= SIGNIN_WINDOW_MIN * 60
+    ]
+    today = fl.now()[:10]
+    if len(recent) < 2 or ws.get("signin_raised") == today:
+        return None
+    ws["signin_raised"] = today
+    return {
+        "source": "watcher",
+        "kind": "source_failing",
+        "title": (
+            f"Headless Claude probably lost its sign-in: every connector call in {', '.join(sorted(recent))} "
+            "timed out. Ask Kade to run claude, then /login. Slack, mail and calendar events wait until then."
+        ),
+        "key": f"signin|{today}",
+    }
+
 
 def poll_all(ws: dict | None = None) -> list[dict]:
-    """Poll every source. With ws, count failures and raise a source_failing event after 3 in a row."""
+    """Poll every source. With ws, count failures and raise a source_failing event after 3 in a row,
+    or one sign-in event as soon as two connector sources time out on every call."""
     items: list[dict] = []
     fails = ws.setdefault("failures", {}) if ws is not None else {}
     for name in fl.load_config()["sources"]:
         try:
             items += SOURCES[name]()
             fails.pop(name, None)
+            if ws is not None:
+                ws.setdefault("connector_timeouts", {}).pop(name, None)
         except Exception as err:  # one broken source must not stop the others
             log(f"{name}: {err}")
             if ws is None:
                 continue
             fails[name] = fails.get(name, 0) + 1
+            signin = signin_lost(ws, name, err)
+            if signin:
+                items.append(signin)
+            # Once the sign-in event is out, a timeout-only failure adds no per-source event today.
+            if name in ws.get("connector_timeouts", {}) and ws.get("signin_raised") == fl.now()[:10]:
+                continue
             if fails[name] >= FAIL_ALERT_AFTER:
                 items.append(
                     {
