@@ -63,12 +63,12 @@ curated	-	launchd/local.fleet.weekly.plist.tmpl
 curated	-	launchd/optional/local.fleet.backup.plist.tmpl
 mirror	-	lib/fleetlib.py
 curated	64d1efdff69e12623f211d97a5cd8b4c123ce45c	lib/tasks.py
-curated	021dd6e42b0b260983764ea4c3793ec37fb29495	memory/corrections.md
-curated	f9091bbfbb4e781bf92bb725394f0ac8ecdbd2c2	memory/decisions.md
+curated	4862a0a0ce89ca943d8bfd396513c7ff62663ee4	memory/corrections.md
+curated	a670ce2bb9ff8a5ce27f78486c72b29063e8b6dc	memory/decisions.md
 curated	b9f8572740c823c7a235e46e5ae7d282de3bd9d3	memory/facts.md
 curated	ce037449a7c898ce88e0abde24078fbd10344106	memory/persona-history.md
 curated	936f643d3ade45f32e7e288755afb6e630ff4ea8	memory/persona.md
-curated	7627c2f96dbeb349de27a1fe1303be05fe47c97d	memory/rules.md
+curated	ed33df2f99c89513ee15edf1b85975da57079863	memory/rules.md
 mirror	-	out/board/card_reply.py
 mirror	-	out/board/chat_reply.py
 mirror	-	out/slack/manifest.yaml
