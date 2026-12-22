@@ -253,27 +253,17 @@ def poll_linear() -> list[dict]:
 
 
 def poll_promises() -> list[dict]:
+    # Overdue only: the 8am Quest log and the 5:30pm sweep already list what is due today.
     items = []
     now = datetime.now(timezone.utc)
-    soon = now + timedelta(hours=fl.load_config().get("promise_warn_hours", 2))
     for p in fl.open_promises():
-        due = fl.parse_ts(p["due"])
-        if due <= now:
+        if fl.parse_ts(p["due"]) <= now:
             items.append(
                 {
                     "source": "promises",
                     "kind": "promise_overdue",
                     "title": f"Overdue promise to {p['for']}: {p['what']} (due {p['due']}, {p['id']})",
                     "key": f"promise|overdue|{p['id']}",
-                }
-            )
-        elif due <= soon:
-            items.append(
-                {
-                    "source": "promises",
-                    "kind": "promise_due",
-                    "title": f"Promise due soon to {p['for']}: {p['what']} (due {p['due']}, {p['id']})",
-                    "key": f"promise|soon|{p['id']}",
                 }
             )
     return items
