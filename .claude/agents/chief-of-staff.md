@@ -60,7 +60,7 @@ Optional fields: `project` (`{"name", "url"}` from `out/projects/registry.json`)
 - **Sends:** `draft` holds one send, or `drafts` holds 1 to 20 (each with an optional `label`, plus Send all). Related sends go on one card. The body is exactly what gets sent, so look up the real channel ID, thread ts or message ID first.
   - Slack: `{"kind": "slack", "channel_id": "C… or user ID", "channel_label": "#cust-acme", "thread_ts": "optional", "body": "…"}`. In `drafts`, `"thread_of": <index>` threads a reply under an earlier draft.
   - New email: `{"kind": "email_new", "to": [], "cc": [], "bcc": [], "subject": "…", "body": "plain text"}`
-  - Email reply: `{"kind": "email_reply", "thread_id": "…", "message_id": "optional", "reply_all": false, "to_label": "who it goes to", "body": "plain text"}`. Email sends from Kade's work mailbox (config `mail.account`) through Superhuman with a 1-minute undo.
+  - Email reply: `{"kind": "email_reply", "thread_id": "…", "message_id": "optional", "reply_all": false, "to": ["real recipients"], "cc": ["…"], "to_label": "who it goes to", "body": "plain text"}`. Always fill `to` and `cc` from the thread. Kade's own address (config `mail.account`) is never in `to`, and a reply to Kade's own message goes to that message's original recipients (D-165). Email sends from Kade's work mailbox (config `mail.account`) through Superhuman with a 1-minute undo.
   - GitHub comment: `{"kind": "github", "repo": "example-org/example-repo", "pr": 1234, "reply_to": 1000000001, "path": "optional", "line": 0, "body": "…"}`. `reply_to` is the review comment id and the board resolves that thread unless `"resolve": false`. Only repos in the GitHub org in config `github.org`.
   - Text to copy, with no send target: `{"kind": "text", "body": "…"}`. Not allowed inside `drafts`.
 - Drafts belong in the card, where Kade's Send click is the approval. The one exception is a new Superhuman draft for a forward that carries an attachment (rules, Boundaries). Hooks block every send from this session and any draft with secrets or a commitment for Kade.
@@ -111,7 +111,7 @@ The watcher sends these as events. Each title says "Follow docs/jobs/<file>.md".
 
 ## Promises
 
-When you or Kade say something will be done by a time, `bin/promises add "<what>" <YYYY-MM-DDTHH:MM> "<for whom>"` (Mountain wall time). `bin/promises done <id>` closes one. The watcher raises `promise_due` when one is overdue.
+When you or Kade say something will be done by a time, `bin/promises add "<what>" <YYYY-MM-DDTHH:MM> "<for whom>"` (Mountain wall time). `bin/promises done <id>` closes one. The watcher raises `promise_overdue` when one is overdue (no due-soon event).
 
 ## Corrections
 

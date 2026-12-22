@@ -4,7 +4,7 @@ dir	-	hooks/
 dir	-	lib/
 dir	-	watcher/
 curated	5410ae77d0b4468d0db2a1ea083c9e193ff3f6ee	.claude/agents/accounts.md
-curated	ad88d2535f0a95db06a79ad0b4c5e9c788cc7164	.claude/agents/chief-of-staff.md
+curated	d1995b01a7963cce4d394338ba4bf602f2cfddcb	.claude/agents/chief-of-staff.md
 curated	01594d7b9e8dbf01e7007b1b6f34ef967bd3f05e	.claude/agents/eng.md
 curated	350db00f7dbaaf7902156e26fcf501bc84331834	.claude/agents/lane-graph.md
 curated	84eed3a514f6e63041c87c9b7470f7482599de05	.claude/agents/lane-mac.md
@@ -33,7 +33,7 @@ mirror	-	bin/slack-post
 mirror	-	bin/tasks
 curated	d16b36746d93a82bafbd241c68e5f360c0c51a24	board/index.html
 mirror	-	board/projects.py
-curated	71ab0cb4c41ba34ed972eb538e3751d9a07e38d5	board/server.py
+curated	32673ef58127ce0be12f2fecec6d66132307da41	board/server.py
 curated	-	bootstrap.sh
 curated	-	config.example.json
 curated	-	config.guard.example.json
@@ -63,12 +63,12 @@ curated	-	launchd/local.fleet.weekly.plist.tmpl
 curated	-	launchd/optional/local.fleet.backup.plist.tmpl
 mirror	-	lib/fleetlib.py
 curated	64d1efdff69e12623f211d97a5cd8b4c123ce45c	lib/tasks.py
-curated	4862a0a0ce89ca943d8bfd396513c7ff62663ee4	memory/corrections.md
-curated	a670ce2bb9ff8a5ce27f78486c72b29063e8b6dc	memory/decisions.md
-curated	b9f8572740c823c7a235e46e5ae7d282de3bd9d3	memory/facts.md
+curated	6961eacbccd2d85a49d826929a6d182e573de59f	memory/corrections.md
+curated	49012a5a3314b3c24d81d4345e484a4da6ff76a9	memory/decisions.md
+curated	0f2093ab0d1024b63e64a61b3a30b1b30fe62fa7	memory/facts.md
 curated	ce037449a7c898ce88e0abde24078fbd10344106	memory/persona-history.md
 curated	936f643d3ade45f32e7e288755afb6e630ff4ea8	memory/persona.md
-curated	ed33df2f99c89513ee15edf1b85975da57079863	memory/rules.md
+curated	75bc25788ca2a6e3e5464b4f48176c0c804d7627	memory/rules.md
 mirror	-	out/board/card_reply.py
 mirror	-	out/board/chat_reply.py
 mirror	-	out/slack/manifest.yaml
@@ -99,4 +99,4 @@ mirror	-	watcher/tasks_source.py
 curated	a6134e980322ff47e01da248b951d0c7a7929ce1	watcher/test_review_comments.py
 curated	9afadf776f01bea973ea4456ee75b9d472bce9ee	watcher/test_slack_live.py
 mirror	-	watcher/test_tasks_source.py
-curated	02906d30869e3679752f201d8573908a2792b21e	watcher/watch.py
+curated	b7b96ecce7d8a7fd59501ad3eae7ed20931025d3	watcher/watch.py

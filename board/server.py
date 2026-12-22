@@ -469,10 +469,15 @@ def perform_send(draft: dict) -> dict:
             args = {"type": "reply_all" if draft.get("reply_all") else "reply", "thread_id": draft["thread_id"], "body": to_html(body)}
             if draft.get("message_id"):
                 args["message_id"] = draft["message_id"]
+            if draft.get("to"):
+                args["to"] = draft["to"]
             if draft.get("cc"):
                 args["cc"] = draft["cc"]
             if draft.get("bcc"):
                 args["bcc"] = draft["bcc"]
+        SELF_ADDRS = {a for a in [str(fl.load_config().get("mail", {}).get("account", "")).strip().lower()] if a}
+        if any(str(a).strip().lower() in SELF_ADDRS for a in (args.get("to") or [])):
+            return {"ok": False, "err": "To names Kade himself, not sent. Put the recipients in the card's To.", "steps": ["refused: To is Kade"]}
         made = call_once(SH_DRAFT, args)
         if not made["results"]:
             return {"ok": False, "err": f"could not create the Superhuman draft: {made['err']}", "steps": ["draft failed"]}
@@ -482,6 +487,28 @@ def perform_send(draft: dict) -> dict:
             draft_id = (re.findall(r'"draft_id"\s*:\s*"([^"]+)"', made["results"][0]) or [None])[0]
         if not draft_id:
             return {"ok": False, "err": "Superhuman made no draft_id: " + made["results"][0][:200], "steps": ["draft failed"]}
+        try:
+            made_json = json.loads(made["results"][0])
+        except json.JSONDecodeError:
+            made_json = None
+        def _to_list(o):
+            if isinstance(o, dict):
+                if isinstance(o.get("to"), list):
+                    return o["to"]
+                for v in o.values():
+                    r = _to_list(v)
+                    if r is not None:
+                        return r
+            if isinstance(o, list):
+                for v in o:
+                    r = _to_list(v)
+                    if r is not None:
+                        return r
+            return None
+        made_to = _to_list(made_json) or []
+        made_to_text = json.dumps(made_to).lower()
+        if any(a in made_to_text for a in SELF_ADDRS):
+            return {"ok": False, "err": f"Superhuman addressed draft {draft_id} To Kade himself, not sent (draft left in Superhuman)", "steps": [f"draft {draft_id} made", "refused: To is Kade"]}
         matched = made["sent_args"] is None or made["sent_args"] == args
         if not matched:
             # Never send a draft whose words differ from what Kade approved.
