@@ -217,7 +217,7 @@ a.chip { text-decoration: none; }
 .md p { margin: 0 0 8px; }
 .md ul, .md ol { margin: 0 0 8px; padding-left: 20px; }
 .md li { margin: 2px 0; }
-/* Code chip, one surface step up: bg.emphasized and border.emphasized, since cards and chat already sit on bg.muted (Kade, 2026-12-02). */
+/* Code chip, one surface step up: bg.emphasized and border.emphasized, since cards and chat already sit on bg.muted (the user, 2026-12-02). */
 .md code { background: var(--eg-bg-emphasized); border: 1px solid var(--eg-border-emphasized); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
 .md h4 { font-size: 14px; font-weight: 600; margin: 12px 0 4px; color: var(--eg-fg-strong); }
 .md-table { overflow-x: auto; margin: 4px 0 10px; border: 1px solid var(--eg-border); border-radius: 8px; }
@@ -290,7 +290,7 @@ textarea.small { min-height: 72px; }
    narrower windows so the decision is always in view. */
 .decide { margin-top: 16px; }
 
-/* Attachments on Tell Chloe and in the chat (Kade, 2026-12-01). */
+/* Attachments on Tell Chloe and in the chat (the user, 2026-12-01). */
 .attach-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
@@ -301,14 +301,14 @@ textarea.small { min-height: 72px; }
 .fchip button { border: 0; background: none; color: var(--eg-fg-muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }
 textarea.dragover { outline: 2px dashed var(--eg-focus-ring); }
 
-/* Tell Chloe: third panel, a drawer on narrow windows (Kade, 2026-12-02). */
+/* Tell Chloe: third panel, a drawer on narrow windows (the user, 2026-12-02). */
 .side { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--eg-border); background: var(--eg-bg); }
 .side-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--eg-border); }
 .side-head h2 { flex: 1; font-size: 15px; }
 .side-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .side-backdrop, .side-open, .side-close { display: none; }
 
-/* Claude plan usage rings in the top bar (Kade, 2026-12-04). */
+/* Claude plan usage rings in the top bar (the user, 2026-12-04). */
 .usage { display: inline-flex; align-items: center; gap: 10px; margin-right: 4px; }
 .usage[hidden] { display: none; }
 .ring { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--eg-fg-muted); font-variant-numeric: tabular-nums; }
@@ -346,9 +346,9 @@ textarea.dragover { outline: 2px dashed var(--eg-focus-ring); }
 .side-chat .chat-log { flex: 1; min-height: 0; max-height: none; padding: 16px; }
 .side-chat .chat-in { padding: 12px 16px 14px; background: var(--eg-bg-panel); }
 .msg { max-width: 85%; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
-.msg.kade { align-self: flex-end; background: var(--eg-primary-solid); color: var(--eg-primary-contrast); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.msg.user { align-self: flex-end; background: var(--eg-primary-solid); color: var(--eg-primary-contrast); border-bottom-right-radius: 4px; white-space: pre-wrap; }
 .msg.chloe { align-self: flex-start; background: var(--eg-bg-muted); border: 1px solid var(--eg-border); border-bottom-left-radius: 4px; }
-.msg.kade a { color: inherit; text-decoration: underline; }
+.msg.user a { color: inherit; text-decoration: underline; }
 .msg.chloe .md p:last-child { margin-bottom: 0; }
 .msg time { display: block; margin-top: 4px; font-size: 11px; opacity: 0.65; }
 .msg .files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -574,7 +574,7 @@ function ago(iso) {
   if (s < 86400) return Math.floor(s / 3600) + "h ago";
   return Math.floor(s / 86400) + "d ago";
 }
-/* "updated X ago" when a card changed at least a minute after it was created (Kade, 2026-12-04). */
+/* "updated X ago" when a card changed at least a minute after it was created (the user, 2026-12-04). */
 function updatedHtml(c, short) {
   if (!c.updated) return "";
   return short ? `<span title="Last changed ${esc(when(c.updated))}">upd ${esc(ago(c.updated))}</span>`
@@ -608,7 +608,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error(data.error || r.statusText);
   return data;
 }
-/* One request per card action at a time (Kade, 2026-12-03). A refresh during a slow request
+/* One request per card action at a time (the user, 2026-12-03). A refresh during a slow request
    re-renders the card, so the render reads this map too and keeps those buttons disabled. */
 const inFlight = new Map();
 const busy = (cid, what) => inFlight.has(cid + "|" + what);
@@ -625,7 +625,7 @@ async function refresh(force) {
     renderUsage(data.claude_usage);
     replying = data.replying || {};
     const hr = new Date().getHours();
-    document.getElementById("greet").textContent = `${hr < 12 ? "Morning" : hr < 17 ? "Afternoon" : "Evening"}, Kade.`;
+    document.getElementById("greet").textContent = `${hr < 12 ? "Morning" : hr < 17 ? "Afternoon" : "Evening"}.`;
     const banner = document.getElementById("banner");
     const age = data.watcher_last_run ? (Date.now() - new Date(data.watcher_last_run)) / 60000 : Infinity;
     if (age > 15) {
@@ -659,7 +659,7 @@ function resetText(w) {
 function renderUsage(u) {
   const el = document.getElementById("usage");
   if (!el) return;
-  // 7-day only (Kade, 2026-12-04): Claude Code sends no 5-hour window for this plan.
+  // 7-day only (the user, 2026-12-04): Claude Code sends no 5-hour window for this plan.
   const html = u ? ringHtml("7d", u.seven_day) : "";
   el.hidden = !html;
   if (!html) return;
@@ -705,7 +705,7 @@ function viewData() {
     all: open,
     snoozed: cards.filter((c) => c.status === "snoozed"),
     waiting: (attack && attack.waiting) || [],
-    // Last 7 days, newest first (Kade, 2026-12-04: closed cards seemed to disappear).
+    // Last 7 days, newest first (the user, 2026-12-04: closed cards seemed to disappear).
     closed: cards.filter((c) => ["sent", "done", "dismissed"].includes(c.status) && c.closed_at && Date.now() - new Date(c.closed_at) < 7 * 86400000).sort((a, b) => (a.closed_at < b.closed_at ? 1 : -1)),
     chat: [],
   };
@@ -724,7 +724,7 @@ function viewOf(c) {
   if (["sent", "done", "dismissed"].includes(c.status)) return "closed";
   return "all";
 }
-/* Card names and Linear IDs in rendered text become links (Kade, 2026-12-02). Text only, never inside a link. */
+/* Card names and Linear IDs in rendered text become links (the user, 2026-12-02). Text only, never inside a link. */
 /* Linear workspace and team keys come from config.json `linear`, sent with /api/cards. */
 let linearCfg = { workspace: "", team_keys: [] };
 const linearIdRe = (flags) => (linearCfg.workspace && linearCfg.team_keys.length
@@ -811,7 +811,7 @@ document.addEventListener("click", (e) => {
   document.getElementById("detail").scrollTop = 0;
 });
 const DOTS = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
-/* Open Tell Chloe note on a card: dots once Chloe has it, "Queued" until then (Kade, 2026-12-02). */
+/* Open Tell Chloe note on a card: dots once Chloe has it, "Queued" until then (the user, 2026-12-02). */
 function workingHtml(id) {
   if (!(id in replying)) return "";
   return replying[id] ? `<span class="working" role="img" aria-label="Chloe is on it">${DOTS}</span>` : '<span class="working">Queued</span>';
@@ -1131,7 +1131,7 @@ function mountChat(el, { id, draftKey, placeholder, empty, send }) {
       if (key === seen) return;
       const stick = seen === null || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
       seen = key;
-      log.innerHTML = msgs.map((m) => `<div class="msg ${m.from === "chloe" ? "chloe" : "kade"}">${m.from === "chloe" ? `<div class="md">${md(m.text, m.sources)}</div>` : inline(m.text)}${chatFiles(m.files)}<time>${esc(when(m.at))}</time></div>`).join("")
+      log.innerHTML = msgs.map((m) => `<div class="msg ${m.from === "chloe" ? "chloe" : "user"}">${m.from === "chloe" ? `<div class="md">${md(m.text, m.sources)}</div>` : inline(m.text)}${chatFiles(m.files)}<time>${esc(when(m.at))}</time></div>`).join("")
         + (typing ? `<div class="msg chloe typing" role="status">${typing}</div>` : "") || `<div class="chat-empty">${esc(empty)}</div>`;
       linkify(log);
       if (stick) log.scrollTop = log.scrollHeight;
@@ -1155,14 +1155,14 @@ function sideSubject() {
   const c = cards.find((x) => x.id === selected);
   return c ? { key: c.id, card: c, cid: c.id, placeholder: "A correction, a question, or what to change on this card", frame: (t) => t } : null;
 }
-/* Kade's notes come from the card's log, Chloe's replies from the card's thread field. */
+/* The user's notes come from the card's log, Chloe's replies from the card's thread field. */
 function sideMessages(card) {
-  const kade = ((card && card.log) || []).filter((l) => l.what.startsWith("Kade: ")).map((l) => {
+  const user = ((card && card.log) || []).filter((l) => l.what.startsWith("User: ")).map((l) => {
     const [text, paths] = l.what.slice(6).split("Attachments (open each with the Read tool):");
-    return { from: "kade", at: l.at, text: text.trim(), files: (paths || "").trim().split(/\s+(?=\/)/).filter(Boolean) };
+    return { from: "user", at: l.at, text: text.trim(), files: (paths || "").trim().split(/\s+(?=\/)/).filter(Boolean) };
   });
   const chloe = ((card && card.thread) || []).map((t) => ({ from: "chloe", at: t.at, text: t.text, sources: card.sources }));
-  return kade.concat(chloe).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  return user.concat(chloe).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 function sideToggle(open) {
   document.getElementById("side").classList.toggle("open", open);
@@ -1386,7 +1386,7 @@ async function loadChat() {
   if (selected === "chat") chatMarkSeen(msgs);
   const last = msgs[msgs.length - 1];
   if (last && last.from === "chloe") chatWaiting = false;
-  mainChat.update(msgs, chatWaiting || (last && last.from === "kade") ? DOTS : "");
+  mainChat.update(msgs, chatWaiting || (last && last.from === "user") ? DOTS : "");
 }
 setInterval(() => { if (selected === "chat" && !document.hidden) loadChat(); }, 4000);
 
@@ -1500,7 +1500,7 @@ function renderDetail() {
         <span class="snooze-row"><select id="snooze-pick" aria-label="Snooze until"><option value="">Snooze…</option>${opts}<option value="custom">Pick a time</option></select>
         <input type="datetime-local" id="snooze-custom" hidden><button class="btn ghost" id="snooze-go" hidden>Snooze</button></span>
       </div>`;
-  const logHtml = (c.log || []).filter((l) => !l.what.startsWith("Kade: ")).slice().reverse().map((l) => `<li><time>${esc(when(l.at))}</time>${inline(l.what)}</li>`).join("");
+  const logHtml = (c.log || []).filter((l) => !l.what.startsWith("User: ")).slice().reverse().map((l) => `<li><time>${esc(when(l.at))}</time>${inline(l.what)}</li>`).join("");
   el.innerHTML = `
     <article class="card">
       <h2 class="d-title">${esc(c.title)}</h2>
@@ -1535,7 +1535,7 @@ function wireDetail(c) {
   };
   if ($("save")) $("save").onclick = () => act("save", edits());
   if ($("copy")) $("copy").onclick = async () => { await navigator.clipboard.writeText($("f-body").value); $("copy").textContent = "Copied"; };
-  // Each fenced block in the card text gets its own Copy button (Kade, 2026-12-03).
+  // Each fenced block in the card text gets its own Copy button (the user, 2026-12-03).
   document.querySelectorAll(".section .md pre").forEach((pre) => {
     if (pre.querySelector(".pre-copy")) return;
     const code = pre.querySelector("code");

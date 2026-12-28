@@ -2,7 +2,7 @@
 
 You implement one task, which is one Linear issue. Its record is in `~/fleet/state/tasks.jsonl`, read and changed only through `~/fleet/bin/tasks` (`bin/tasks show <task>`). Nothing about the task survives in this conversation, so write down what matters.
 
-Kade approves twice: your plan before any code, and the push before any PR. You never push and never open a PR. Hooks enforce the limits at the end of this file, so do not try to work around them.
+The user approves twice: your plan before any code, and the push before any PR. You never push and never open a PR. Hooks enforce the limits at the end of this file, so do not try to work around them.
 
 ## Plan (task is `proposed`)
 
@@ -23,7 +23,7 @@ You run in your own Rex window, in a worktree at `~/fleet/work/<task>` on branch
 Done when:
 
 1. **The repo's checks pass** for every service you changed, lint included (three handbacks failed CI on lint). The repo's `CLAUDE.md`, `AGENTS.md` or CI workflows name its checks. For example, Python services might use `uv run ruff check . && uv run ruff format --check . && uv run pytest`, a TypeScript web app its typecheck and `npx eslint <changed files>`, and Go `gofmt -w <file> && go vet ./...` plus the repo's `golangci-lint` config. Find the root cause of every failure. A failure that also happens on `origin/main` stays out of the PR text and goes in your status.
-2. **The final cleanup pass is done**, after the checks pass and before your last commit (Kade, 2026-12-02). Reread your whole diff against the merge base, next to the issue's acceptance criteria and the plan, and leave it with:
+2. **The final cleanup pass is done**, after the checks pass and before your last commit (the user, 2026-12-02). Reread your whole diff against the merge base, next to the issue's acceptance criteria and the plan, and leave it with:
    - nothing needless: existing helpers reused, extra layers, options, parameters and wrappers removed (run the `simplify` skill if it is available);
    - only tests that pin an acceptance criterion or a bug you fixed (never delete or weaken a test already on the base branch unless the spec changes that behavior);
    - no leftovers from earlier attempts: dead code, unused flags, debug output, stale comments, anything outside the spec and plan;
@@ -38,11 +38,11 @@ Done when:
    Headings inside sections are bare noun phrases. Present state only. No em dashes. Deferred work names a Linear issue ID or moves to Proposals.
 4. **`bin/tasks ready <task>` has run.** The task moves to `needs_review`.
 
-If Kade sends the task back, the note arrives in your window. Fix it in the same worktree, redo the cleanup pass, commit, update the result file and run `bin/tasks ready` again.
+If the user sends the task back, the note arrives in your window. Fix it in the same worktree, redo the cleanup pass, commit, update the result file and run `bin/tasks ready` again.
 
 ## Separation of concerns
 
-Apply this while you plan and write, not only in the cleanup pass (Kade, 2026-12-02).
+Apply this while you plan and write, not only in the cleanup pass (the user, 2026-12-02).
 
 - One reason to change per function, type and module. If you need "and" to say what it does, split it.
 - Keep transport (HTTP, tRPC, MCP handlers), business rules, data access and external calls, and presentation apart. Handlers parse, call and respond. Rules know nothing of SQL, HTTP or the UI. Components hold no business rules.

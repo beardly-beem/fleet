@@ -3,7 +3,7 @@
 
 Every 60 seconds it runs the watcher's own GitHub query (gh api graphql, free) and records
 review requests, CI failures, requested changes and filtered new review comments
-(review_comments.py) on Kade's PRs as events, with the watcher's keys, so an item never arrives twice. It wakes the events session only for those,
+(review_comments.py) on the user's PRs as events, with the watcher's keys, so an item never arrives twice. It wakes the events session only for those,
 at most once a minute, and only in wake hours outside out-of-office. Everything else stays
 with the 5-minute watcher run. No model is called when nothing is new.
 """
@@ -17,7 +17,7 @@ import watch
 from watch import fl
 
 INTERVAL = 60  # seconds between polls
-MIN_WAKE_GAP = 20  # seconds between wake-ups, counting the watcher's own (Kade, 2026-12-03: was 60)
+MIN_WAKE_GAP = 20  # seconds between wake-ups, counting the watcher's own (the user, 2026-12-03: was 60)
 WAKE_NOTES = ("CI failing", "changes requested")
 
 

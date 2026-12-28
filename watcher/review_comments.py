@@ -1,14 +1,14 @@
-"""New review comments on Kade's open PRs in the config github.org, filtered to the ones worth a wake.
+"""New review comments on the user's open PRs in the config github.org, filtered to the ones worth a wake.
 
 One GraphQL query per poll reads every open PR's reviews and review threads. `events()` is pure:
 it turns that payload into watcher items and decides which comments matter.
-`REVIEWED_QUERY` and `reviewed_events()` do the same for open PRs by others that Kade reviewed or
+`REVIEWED_QUERY` and `reviewed_events()` do the same for open PRs by others that the user reviewed or
 commented on (see `reviewed_events` for what fires there).
 
 Fires once per comment (keyed by its database id) for:
-  - a Greptile or Copilot inline finding marked P0 or P1 that Kade has not replied to in its thread
-  - an inline comment by a human other than Kade that Kade has not replied to in its thread
-  - a review body by a human other than Kade
+  - a Greptile or Copilot inline finding marked P0 or P1 that the user has not replied to in its thread
+  - an inline comment by a human other than the user that the user has not replied to in its thread
+  - a review body by a human other than the user
 Every other bot comment (P2 and lower, summaries, CI bots) gets no event.
 Comments older than MAX_AGE are skipped, so the first run after a restart does not replay history.
 """
@@ -42,7 +42,7 @@ SEVERITY = re.compile(r'alt="P(\d)"|^\W*P(\d)\b')
 
 
 # Two searches in one request: inline review comments always come with a review, so reviewed-by
-# finds them, and commenter finds PRs where Kade only wrote in the conversation. One PR can be in both.
+# finds them, and commenter finds PRs where the user only wrote in the conversation. One PR can be in both.
 REVIEWED_QUERY = """
 query($reviewed: String!, $commented: String!) {
   reviewed: search(query: $reviewed, type: ISSUE, first: 20) { ...prs }
@@ -91,7 +91,7 @@ def severity(body: str) -> str | None:
 
 def is_bot(author: dict | None) -> bool:
     if not author:
-        return True  # a deleted account ("ghost") is nobody Kade needs to answer
+        return True  # a deleted account ("ghost") is nobody the user needs to answer
     login = author["login"].lower()
     return author.get("__typename") == "Bot" or login.endswith(("[bot]", "-bot"))
 
@@ -117,10 +117,10 @@ def by(c: dict, login: str) -> bool:
     return bool(c.get("author")) and c["author"]["login"].lower() == login.lower()
 
 
-def why_wake(c: dict, kade: str) -> str | None:
+def why_wake(c: dict, user: str) -> str | None:
     """The reason a comment should wake the chief, or None. Reply status is checked by the caller."""
     author = c.get("author")
-    if author and author["login"].lower() == kade.lower():
+    if author and author["login"].lower() == user.lower():
         return None
     if not is_bot(author):
         return f"comment from {author['login']}"
@@ -142,7 +142,7 @@ def item(pr: dict, c: dict, reason: str) -> dict:
     }
 
 
-def events(prs: list[dict], kade: str, now: datetime) -> list[dict]:
+def events(prs: list[dict], user: str, now: datetime) -> list[dict]:
     out: list[dict] = []
     for pr in prs:
         if not pr:
@@ -150,13 +150,13 @@ def events(prs: list[dict], kade: str, now: datetime) -> list[dict]:
         for thread in pr["reviewThreads"]["nodes"]:
             comments = thread["comments"]["nodes"]
             for i, c in enumerate(comments):
-                reason = why_wake(c, kade)
-                if reason and fresh(c, now) and not any(by(r, kade) for r in comments[i + 1 :]):
+                reason = why_wake(c, user)
+                if reason and fresh(c, now) and not any(by(r, user) for r in comments[i + 1 :]):
                     out.append(item(pr, c, reason))
         for review in pr["reviews"]["nodes"]:
             # Bot review bodies are summaries of the inline findings above, so only human bodies count.
             if review["body"].strip() and not is_bot(review.get("author")) and fresh(review, now):
-                reason = why_wake(review, kade)
+                reason = why_wake(review, user)
                 if reason:
                     out.append(item(pr, review, reason))
     return out
@@ -167,42 +167,42 @@ def reply_item(pr: dict, c: dict) -> dict:
     return {
         "source": "github",
         "kind": "review_comment",
-        "title": f"Reply from {c['author']['login']} on PR #{pr['number']} Kade reviewed: {snippet}",
+        "title": f"Reply from {c['author']['login']} on PR #{pr['number']} the user reviewed: {snippet}",
         "url": c["url"],
         "key": f"gh|comment|{c['databaseId']}",
         "detail": f"Comment id {c['databaseId']} (reply_to). PR {pr['url']} ({pr['title']}).\n\n{excerpt(c['body'])}",
     }
 
 
-def reviewed_events(prs: list[dict], kade: str, now: datetime) -> list[dict]:
-    """Events on open PRs by someone else that Kade reviewed or commented on. Fires once per comment for:
-      - a reply by a human other than Kade in a review thread Kade wrote in, after his last comment there
-      - a review body or conversation comment by the PR author after Kade's latest comment or review
-    and once per head commit for a push after Kade's standing "changes requested" review.
+def reviewed_events(prs: list[dict], user: str, now: datetime) -> list[dict]:
+    """Events on open PRs by someone else that the user reviewed or commented on. Fires once per comment for:
+      - a reply by a human other than the user in a review thread the user wrote in, after their last comment there
+      - a review body or conversation comment by the PR author after the user's latest comment or review
+    and once per head commit for a push after the user's standing "changes requested" review.
     """
     out: list[dict] = []
     for pr in prs:
         author = pr.get("author")
-        if is_bot(author) or by(pr, kade):
+        if is_bot(author) or by(pr, user):
             continue
         threads = [t["comments"]["nodes"] for t in pr["reviewThreads"]["nodes"]]
         for comments in threads:
-            mine = [i for i, c in enumerate(comments) if by(c, kade)]
+            mine = [i for i, c in enumerate(comments) if by(c, user)]
             if mine:
                 for c in comments[mine[-1] + 1 :]:
                     if not is_bot(c.get("author")) and fresh(c, now):
                         out.append(reply_item(pr, c))
 
         conversation = pr["reviews"]["nodes"] + pr["comments"]["nodes"]
-        kade_times = [at(c["createdAt"]) for c in [*conversation, *(c for t in threads for c in t)] if by(c, kade)]
-        if kade_times:
-            last = max(kade_times)
+        user_times = [at(c["createdAt"]) for c in [*conversation, *(c for t in threads for c in t)] if by(c, user)]
+        if user_times:
+            last = max(user_times)
             for c in conversation:
                 # Thread replies also create a review with an empty body; the loop above covers those.
                 if by(c, author["login"]) and c["body"].strip() and at(c["createdAt"]) > last and fresh(c, now):
                     out.append(reply_item(pr, c))
 
-        verdict = next((r for r in pr["latestOpinionatedReviews"]["nodes"] if by(r, kade)), None)
+        verdict = next((r for r in pr["latestOpinionatedReviews"]["nodes"] if by(r, user)), None)
         head = pr["commits"]["nodes"]
         if verdict and verdict["state"] == "CHANGES_REQUESTED" and head:
             commit = head[0]["commit"]
@@ -211,10 +211,10 @@ def reviewed_events(prs: list[dict], kade: str, now: datetime) -> list[dict]:
                 out.append({
                     "source": "github",
                     "kind": "reviewed_push",
-                    "title": f"New push on PR #{pr['number']} Kade requested changes on, by {author['login']}: {pr['title']}",
+                    "title": f"New push on PR #{pr['number']} the user requested changes on, by {author['login']}: {pr['title']}",
                     "url": pr["url"],
                     "key": f"gh|push|{pr['url']}|{commit['oid']}",
-                    "detail": f"Head {commit['oid']} at {commit['committedDate']}, after Kade's changes-requested review "
+                    "detail": f"Head {commit['oid']} at {commit['committedDate']}, after the user's changes-requested review "
                               f"at {verdict['submittedAt']}.",
                 })
     return out

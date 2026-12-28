@@ -13,12 +13,19 @@ push commands; it never pushes. A repo
 with "review by hand" files is left untouched until you merge them into the template yourself and
 add --reviewed, which records their live blobs and commits your edits with the refresh. --init builds a missing manifest once: a file is mirror when it matches
 live now, or matches a committed live version of that path, and is outside memory/.
+
+Mirror and new text files pass through neutralize() on the way in, so the owner's name never
+reaches the template: "Name's" becomes "the user's", "Name" becomes "the user", and identifier
+parts such as nameScrolling become userScrolling. The owner's name comes from the template repo's
+local git config (git config fleet.ownerName "First Last"), or FLEET_OWNER_NAME, never from a file
+in the repo. The leak scan then flags any spelling of it that is left. Self-check: --self-test.
 """
 import argparse
 import datetime
 import hashlib
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +35,70 @@ MANIFEST = "scripts/template-manifest.txt"
 TRAILER = ("Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
            "Claude-Session: https://claude.ai/code/session_01Apj2wbRXAncHu9knrh1yaE")
 ALWAYS_CURATED = ("memory/",)
+
+
+BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".icns", ".ico", ".pdf", ".zip", ".gz", ".car", ".caf"}
+
+
+def owner_name(repo):
+    """The owner's full name, from FLEET_OWNER_NAME or the template repo's git config fleet.ownerName."""
+    name = os.environ.get("FLEET_OWNER_NAME") or git(repo, "config", "--get", "fleet.ownerName", check=False).strip()
+    if not name:
+        sys.exit(f'refresh-template: set the owner name first: git -C {repo} config fleet.ownerName "First Last"')
+    return name
+
+
+# A sentence starts at a line start (after comment, list or table marks), after . ! or ?, after an
+# opening quote, or after a label of one or two words such as "Why:" at a line start.
+SENTENCE_START = re.compile(r'(?:^[\s#>*|/+-]*(?:[\w*]+(?: [\w*]+)?: )?|[.!?]\s+|["\u201c])$')
+
+
+def as_prose(word):
+    """A replacement for a name in prose: "The user" where a sentence starts, else "the user"."""
+    def repl(m):
+        line_start = m.string.rfind("\n", 0, m.start()) + 1
+        before = m.string[line_start:m.start()]
+        lead = word[0].upper() if SENTENCE_START.search(before) else word[0]
+        return lead + word[1:] + (m.groupdict().get("s") or "")
+    return repl
+
+
+def neutral_rules(full_name):
+    """Ordered (regex, replacement) rules that take the owner's name out of a text file."""
+    parts = full_name.split()
+    first = re.escape(parts[0])
+    low, up = re.escape(parts[0].lower()), re.escape(parts[0].upper())
+    poss = r"(?P<s>['\u2019]s)?(?![A-Za-z0-9_])"
+    rules = [(re.compile(r", " + first + r"(?=[.!?])"), "")]  # "Evening, Name." -> "Evening."
+    if len(parts) > 1:
+        rules += [(re.compile(r"(?<![A-Za-z0-9_])" + re.escape(" ".join(parts)) + poss), as_prose("the user")),
+                  (re.compile(r"(?<![A-Za-z0-9])" + re.escape("".join(parts).lower()) + r"(?![A-Za-z0-9])"),
+                   "example")]  # com.firstlast.app -> com.example.app
+    return rules + [
+        (re.compile(r"(?<![A-Za-z0-9])/Users/" + low + r"(?![A-Za-z0-9_.-])"), "~"),
+        (re.compile(r"(?<![A-Za-z0-9])" + low + r"s-"), "my-"),  # host names such as <name>s-mbp
+        (re.compile(r"""(?<=["'])""" + first + r": "), "User: "),  # the card log's note prefix
+        (re.compile(r"(?<![A-Za-z0-9_])" + first + r"['\u2019]s user\b"), as_prose("the user's account")),  # a macOS user
+        (re.compile(r"(?<![A-Za-z0-9_])" + first + poss), as_prose("the user")),
+        (re.compile(first + r"s(?=[A-Z])"), "Users"),  # forNamesPick
+        (re.compile(r"(?<![A-Za-z0-9])" + low + r"s(?=[A-Z])"), "users"),  # namesMessages
+        (re.compile(first + r"(?![a-z])"), "User"),  # byName, NameNote
+        (re.compile(r"(?<![A-Za-z0-9])" + low + r"(?![a-z])"), "user"),  # name, name_msgs, nameScrolling
+        (re.compile(r"(?<![A-Z])" + up + r"(?![A-Z])"), "USER"),
+    ]
+
+
+def neutralize(path, data, rules):
+    """The text of a template file with the owner's name taken out. Binary files are returned as they are."""
+    if Path(path).suffix.lower() in BINARY_SUFFIXES or b"\0" in data[:8000]:
+        return data
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data
+    for rx, repl in rules:
+        text = rx.sub(repl, text)
+    return text.encode("utf-8")
 
 
 def git(repo, *args, stdin=None, check=True):
@@ -69,8 +140,8 @@ class LiveFile:
     def blob(self):
         return self.live.files[self.path][1]
 
-    def copy_to(self, dest):
-        dest.write_bytes(self.read_bytes())
+    def copy_to(self, dest, data):
+        dest.write_bytes(data)
         dest.chmod(0o755 if self.live.files[self.path][0] == "100755" else 0o644)
 
 
@@ -89,8 +160,9 @@ class WorkFile(type(Path())):
     def blob(self):
         return blob(self)
 
-    def copy_to(self, dest):
-        shutil.copy2(self, dest)
+    def copy_to(self, dest, data):
+        dest.write_bytes(data)
+        shutil.copymode(self, dest)
 
 
 def read_manifest(repo):
@@ -133,8 +205,8 @@ def init_manifest(repo, live, dirs):
     write_manifest(repo, entries, dirs)
 
 
-def leak_hits(repo, live, paths):
-    """Per-file leak scan with the repo's own scanner and the local denylist."""
+def leak_hits(repo, live, paths, rules):
+    """Per-file leak scan of the neutral text, with the repo's own scanner and the local denylist."""
     spec = importlib.util.spec_from_file_location("leak_scan", repo / "scripts" / "leak_scan.py")
     leak_scan = importlib.util.module_from_spec(spec)
     sys.dont_write_bytecode = True
@@ -142,32 +214,33 @@ def leak_hits(repo, live, paths):
     deny = Path(os.environ.get("LEAKCHECK_DENYLIST", leak_scan.DEFAULT_DENYLIST)).expanduser()
     if not deny.exists():
         sys.exit(f"refresh-template: no denylist at {deny}")
-    rules, allow = leak_scan.load_denylist(deny), leak_scan.load_allow(repo)
+    deny_rules = leak_scan.load_denylist(deny) + leak_scan.owner_rules(repo)
+    allow = leak_scan.load_allow(repo)
     hits = {}
     for path in paths:
-        report, data = [], (live / path).read_bytes()
-        leak_scan.scan_text(path, path, rules, allow, report)
+        report, data = [], neutralize(path, (live / path).read_bytes(), rules)
+        leak_scan.scan_text(path, path, deny_rules, allow, report)
         if Path(path).suffix.lower() not in leak_scan.SKIP_SUFFIXES and b"\0" not in data[:8000]:
-            leak_scan.scan_text(path, data.decode("utf-8", "replace"), rules, allow, report)
+            leak_scan.scan_text(path, data.decode("utf-8", "replace"), deny_rules, allow, report)
         if report:
             hits[path] = report
     return hits
 
 
-def plan(repo, live, entries, dirs):
+def plan(repo, live, entries, dirs, rules):
     p = {"update": [], "review": [], "deleted": [], "new": [], "skipped": []}
     for path, (tag, digest) in sorted(entries.items()):
         theirs = live / path
         if tag == "mirror" and not theirs.is_file():
             p["deleted"].append(path)
-        elif tag == "mirror" and theirs.read_bytes() != (repo / path).read_bytes():
+        elif tag == "mirror" and neutralize(path, theirs.read_bytes(), rules) != (repo / path).read_bytes():
             p["update"].append(path)
         elif tag == "curated" and theirs.is_file() and theirs.blob() != digest:
             p["review"].append(path)
     fresh = [f for f in live.files if f.startswith(tuple(dirs)) and f not in entries and f != MANIFEST]
     ignored = set(git(repo, "check-ignore", "--no-index", "--stdin", stdin="\n".join(fresh), check=False).splitlines())
     fresh = [f for f in fresh if f not in ignored]
-    hits = leak_hits(repo, live, fresh)
+    hits = leak_hits(repo, live, fresh, rules)
     p["new"] = [f for f in fresh if f not in hits]
     p["skipped"] = [f"{f} (leak scan: {len(hits[f])} hit(s), first {hits[f][0]})" for f in fresh if f in hits]
     return p
@@ -194,7 +267,7 @@ def restore(repo, paths):
             (repo / path).unlink(missing_ok=True)
 
 
-def apply(repo, live, entries, dirs, p, reviewed):
+def apply(repo, live, entries, dirs, p, reviewed, rules):
     if p["review"] and not reviewed:
         print(f"  not applied: merge the review-by-hand files into {repo}, then rerun with --apply --reviewed")
         return False
@@ -203,7 +276,7 @@ def apply(repo, live, entries, dirs, p, reviewed):
         return False
     for path in p["update"] + p["new"]:
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
-        (live / path).copy_to(repo / path)
+        (live / path).copy_to(repo / path, neutralize(path, (live / path).read_bytes(), rules))
         entries[path] = ["mirror", "-"]
     for path in p["deleted"]:
         (repo / path).unlink()
@@ -222,16 +295,53 @@ def apply(repo, live, entries, dirs, p, reviewed):
     return True
 
 
+SELF_TEST = [  # (line with the sample owner "Robin Vale", the neutral line)
+    ("Robin's chat pane", "The user's chat pane"),
+    ("# Robin approves twice", "# The user approves twice"),
+    ("Why: Robin often opened", "Why: The user often opened"),
+    ("still work (Robin, 2026-12-03).", "still work (the user, 2026-12-03)."),
+    ("wait for Robin. Robin\u2019s reply", "wait for the user. The user\u2019s reply"),
+    ('{"title": "Robin replied"}', '{"title": "The user replied"}'),
+    ('["Morning, Robin.", "Evening, Robin."]', '["Morning.", "Evening."]'),
+    ('add_log(e, f"Robin: {line}")', 'add_log(e, f"User: {line}")'),
+    ("Pictures for Robin: a sheet", "Pictures for the user: a sheet"),
+    ("typing in the chat: Robin wrote last.", "typing in the chat: the user wrote last."),
+    ("/// Keep mine: Robin's edits stay", "/// Keep mine: The user's edits stay"),
+    ("so only Robin's user can read it", "so only the user's account can read it"),
+    ("update(byRobin: robinScrolling)", "update(byUser: userScrolling)"),
+    ('ROBIN, BOB = "U0ROBIN", "U0BOB"', 'USER, BOB = "U0USER", "U0BOB"'),
+    ('{"from": "robin"} robin_msgs test_on_robin', '{"from": "user"} user_msgs test_on_user'),
+    ("Chloe, Robin Vale's chief of staff", "Chloe, the user's chief of staff"),
+    ("com.robinvale.chloe /Users/robin/fleet http://robins-mbp.local", "com.example.chloe ~/fleet http://my-mbp.local"),
+    ("func waitsForRobinsPick() robinsMessages()", "func waitsForUsersPick() usersMessages()"),
+    ("robinia, Robinson and ROBINS stay", "robinia, Robinson and ROBINS stay"),
+]
+
+
+def self_test():
+    rules, bad = neutral_rules("Robin Vale"), 0
+    for line, want in SELF_TEST:
+        got = neutralize("x.md", line.encode(), rules).decode()
+        if got != want:
+            bad += 1
+            print(f"self-test: {line!r} -> {got!r}, want {want!r}")
+    print(f"self-test: {len(SELF_TEST) - bad} of {len(SELF_TEST)} lines pass")
+    return 1 if bad else 0
+
+
 def main():
     here = Path(__file__).resolve().parent.parent
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--reviewed", action="store_true", help="the review-by-hand files are merged")
     ap.add_argument("--init", action="store_true", help="build missing manifests, then dry run")
+    ap.add_argument("--self-test", action="store_true", help="check the neutral-name rules on sample lines, then exit")
     ap.add_argument("--mac", type=Path, default=here.parent / "fleet-mac", help="fleet-mac template repo")
     ap.add_argument("--fleet-live", type=Path, default=Path.home() / "fleet")
     ap.add_argument("--mac-live", type=Path, default=Path.home() / "fleet-mac")
     args = ap.parse_args()
+    if args.self_test:
+        sys.exit(self_test())
     # fleet-mac is copied from its committed HEAD because builders edit its main checkout while they
     # work. The fleet folder is copied from disk because its finished changes are not always committed.
     repos = [("fleet", here, args.fleet_live, ["bin/", "board/", "hooks/", "lib/", "watcher/"], WorkTree),
@@ -243,11 +353,12 @@ def main():
                 sys.exit(f"refresh-template: {repo / MANIFEST} is missing. Run with --init first.")
             init_manifest(repo, live, seed_dirs)
         entries, dirs = read_manifest(repo)
+        rules = neutral_rules(owner_name(repo))
         tags = [tag for tag, _ in entries.values()]
         print(f"[{name}] {tags.count('mirror')} mirror, {tags.count('curated')} curated, dirs {' '.join(dirs)}")
-        p = plan(repo, source(live), entries, dirs)
+        p = plan(repo, source(live), entries, dirs, rules)
         show(name, p)
-        if args.apply and apply(repo, source(live), entries, dirs, p, args.reviewed):
+        if args.apply and apply(repo, source(live), entries, dirs, p, args.reviewed, rules):
             committed.append(repo)
     if committed:
         print("Committed. To publish, run:")

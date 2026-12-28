@@ -1,9 +1,9 @@
 {
-  "_comment": "Copy to config.guard.json (bootstrap.sh does this once and fills {{HOME}}), then replace every UPPER_CASE or example value. Only Kade edits config.guard.json: the hooks and the send path trust it. It is ignored by git.",
+  "_comment": "Copy to config.guard.json (bootstrap.sh does this once and fills {{HOME}}), then replace every UPPER_CASE or example value. Only the user edits config.guard.json: the hooks and the send path trust it. It is ignored by git.",
   "_help": {
     "board_approval_key": "Public key of the Mac app's Touch ID approval key. Get it with: FleetApp --approval-key (prints the JSON line to paste here).",
     "secret_patterns": "Regexes a draft, post or Linear text may never match.",
-    "commitment_patterns": "Regexes that mark a draft as committing Kade to something. Those need his click.",
+    "commitment_patterns": "Regexes that mark a draft as committing the user to something. Those need their click.",
     "claude_bin / rex_bin": "Absolute paths to the claude and rex CLIs.",
     "linear_keychain_service": "Keychain service name holding the watcher's Linear API key.",
     "mail.account / calendar.internal_domains": "Your work mailbox and the email domains that count as internal.",
@@ -46,7 +46,7 @@
     "bot_post_channels": {
       "AGENTS_CHANNEL_ID": "#agents-example",
       "TEAM_CHANNEL_ID": "#team",
-      "DM_WITH_YOU_CHANNEL_ID": "DM with Kade"
+      "DM_WITH_YOU_CHANNEL_ID": "DM with the user"
     },
     "user_id": "YOUR_SLACK_USER_ID",
     "alert_channel_id": "ALERTS_CHANNEL_ID"

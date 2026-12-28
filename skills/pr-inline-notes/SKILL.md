@@ -1,6 +1,6 @@
 ---
 name: pr-inline-notes
-description: Turn review notes (file:line plus text) into board github drafts that post as inline PR comments. Use when Kade asks to post review comments in line on a GitHub PR.
+description: Turn review notes (file:line plus text) into board github drafts that post as inline PR comments. Use when the user asks to post review comments in line on a GitHub PR.
 ---
 
 # PR review notes as inline comments
@@ -14,7 +14,7 @@ description: Turn review notes (file:line plus text) into board github drafts th
    - Inside the diff: `{"kind": "github", "repo", "pr", "path": "<full repo path>", "line": N, "commit_id": "<head sha>", "label": "<file>:N", "body": "..."}`.
    - Outside the diff: drop path and line, start the body with the file and line in backticks, and label it "posts on the PR conversation".
    - Replies to existing threads use `reply_to` instead, and the board resolves the thread after posting.
-5. No choices on this card. Recommendation: Send all, then submit the review on GitHub if Kade wants it shown as a review.
+5. No choices on this card. Recommendation: Send all, then submit the review on GitHub if the user wants it shown as a review.
 
 ## Pitfalls
 

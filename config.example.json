@@ -65,7 +65,7 @@
   "shared_skills": {"repo": "", "names": []},
   "publish": {
     "base_url": "https://pages.example.com/p/",
-    "prefix": "kade",
+    "prefix": "user",
     "repo": "example-repo",
     "script": "origin/main:scripts/publish.py",
     "record_link_pattern": "app\\.example\\.com/(?:accounts|people|calls)/"

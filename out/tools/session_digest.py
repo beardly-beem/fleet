@@ -4,7 +4,7 @@
 Usage: python3 out/tools/session_digest.py YYYY-MM-DD [out_dir]
 
 For every fleet session (the chief, chat and events sessions, lane worktrees, and their subagents)
-that has messages on that Mountain-time day, writes <out_dir>/<session label>.txt with Kade's and the
+that has messages on that Mountain-time day, writes <out_dir>/<session label>.txt with the user's and the
 board's messages, the session's text replies, and the names of tools it used, in order. Tool inputs
 and outputs are left out. Each file is capped, keeping the start and the end. Local only: the output
 holds customer details, so it stays in out/tmp and is deleted after summarizing.

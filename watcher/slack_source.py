@@ -135,14 +135,14 @@ def poll(log) -> list[dict]:
     channels = refresh_channels(state, log)
     after = str(int(state["last_check"] - 120))
     common = {"after": after, "sort": "timestamp", "include_context": False, "response_format": "detailed", "limit": 20}
-    # Kade, 2026-12-02: agents' bot posts and @Chloe mentions.
+    # The user, 2026-12-02: agents' bot posts and @Chloe mentions.
     chloe = cfg.get("chloe_user_id", "")
     mention_queries = {f"<@{uid}>" for uid in (me, chloe) if uid}
     calls = [
         (SEARCH, {**common, "query": "*", "channel_types": "im,mpim"}),
         *[(SEARCH, {**common, "query": q, "include_bots": True}) for q in sorted(mention_queries)],
     ]
-    bot_chans = set(cfg.get("bot_channels", {}).values())  # Kade, 2026-12-04: e.g. an #alerts channel
+    bot_chans = set(cfg.get("bot_channels", {}).values())  # the user, 2026-12-04: e.g. an #alerts channel
     agent_chans = [c for c in channels if c.startswith("agents-") or c in bot_chans]
     other_chans = [c for c in channels if not (c.startswith("agents-") or c in bot_chans)]
     size = cfg["channels_per_search"]
@@ -158,18 +158,18 @@ def poll(log) -> list[dict]:
     results = run_calls(calls, log, "slack", paginate=True)
 
     dm_msgs, mention_msgs, chan_msgs = [], [], []
-    # Kade, 2026-12-02: Kade's own messages are no longer ignored.
-    # His tags of Chloe are mentions. The rest of what he writes joins the per-channel batch as context.
-    kade_msgs: list[dict] = []
+    # The user, 2026-12-02: the user's own messages are no longer ignored.
+    # Their tags of Chloe are mentions. The rest of what they write joins the per-channel batch as context.
+    user_msgs: list[dict] = []
     for args, raw in results:
         ignore = {chloe, *cfg.get("ignore_user_ids", [])}
         msgs = [m for m in parse_messages(raw) if m["uid"] not in ignore and float(m["ts"]) >= float(after)
-                and not m["text"].startswith("Chloe here, Kade's agent") and passes_filter(m["channel"], m["text"], cfg)]
+                and not m["text"].startswith("Chloe here, the user's agent") and passes_filter(m["channel"], m["text"], cfg)]
         q = args.get("query", "")
         if q == f"<@{chloe}>":
             mention_msgs += msgs
             continue
-        kade_msgs += [m for m in msgs if m["uid"] == me]
+        user_msgs += [m for m in msgs if m["uid"] == me]
         msgs = [m for m in msgs if m["uid"] != me]
         if args.get("channel_types") == "im,mpim":
             dm_msgs += msgs
@@ -177,7 +177,7 @@ def poll(log) -> list[dict]:
             mention_msgs += msgs
         else:
             chan_msgs += msgs
-    chan_msgs += kade_msgs
+    chan_msgs += user_msgs
 
     items: list[dict] = []
     seen_ts = set()

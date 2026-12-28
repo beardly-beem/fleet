@@ -56,11 +56,11 @@ class ReviewOverdue(unittest.TestCase):
 
     def test_hold_skips_until_its_date(self):
         now = T0 + timedelta(days=2)
-        self.assertEqual(ts.overdue_reviews([PLAN], now, LIMIT, {"tk_test": {"reason": "Kade's hold"}}), [])
+        self.assertEqual(ts.overdue_reviews([PLAN], now, LIMIT, {"tk_test": {"reason": "The user's hold"}}), [])
         self.assertEqual(ts.overdue_reviews([PLAN], now, LIMIT, {"tk_test": {"reason": "r", "until": "2026-12-04"}}), [])
         self.assertEqual(len(ts.overdue_reviews([PLAN], now, LIMIT, {"tk_test": {"reason": "r", "until": "2026-12-02"}})), 1)
 
-    def test_not_waiting_on_kade(self):
+    def test_not_waiting_on_user(self):
         for t in (task("proposed"), task("running"), task("pr_open")):
             self.assertEqual(ts.overdue_reviews([t], T0 + timedelta(days=5), LIMIT), [])
 
