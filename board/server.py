@@ -2,15 +2,15 @@
 """Local board for the chief of staff's cards.
 
 Serves board/index.html and a small JSON API on 127.0.0.1 only. The chief owns
-card content (out/cards/<id>.json). The board owns card status, Kade's draft
+card content (out/cards/<id>.json). The board owns card status, the user's draft
 edits and the action log (state/board.json), so neither overwrites the other.
 
-Send is Kade's approval: the board makes one connector call that sends exactly
+Send is the user's approval: the board makes one connector call that sends exactly
 the draft shown, then records what was actually sent.
 
 Every write needs the per-start token embedded in the page, and the Host header
 must be this server's own address. Other websites can't trigger a send. The token is
-also written to state/board-token (readable by Kade's user only) for the Mac app.
+also written to state/board-token (readable by the user's account only) for the Mac app.
 
 Signed approvals: on the loopback listener, sends and the choices in SIGNED_CHOICES may carry
 a signature from the Mac app's Touch ID key (board_approval_key in the config). A signed
@@ -56,7 +56,7 @@ INDEX = Path(__file__).resolve().parent / "index.html"
 SLACK_SEND = "mcp__claude_ai_Slack__slack_send_message"
 # Choices on a card with a "task" field that the board turns into bin/tasks actions.
 TASK_ACTIONS = {"Approve plan": "approve", "Push and open draft PR": "push", "Cancel": "cancel"}
-# Kade, 2026-11-30: one click runs a patch the card names (sha256-pinned), or force-pushes a task onto his PR.
+# The user, 2026-11-30: one click runs a patch the card names (sha256-pinned), or force-pushes a task onto their PR.
 PATCH_CHOICE = "Apply patch"
 PUSH_ONTO_CHOICE = "Force-push onto my PR"
 # Signed approvals (touchid patch): what the Mac app signs, and how the server checks it.
@@ -88,12 +88,12 @@ def run_patch(card: dict) -> str:
     if r.returncode != 0:
         raise ValueError(f"{rel} failed (exit {r.returncode}): {out[-600:]}")
     return f" The board ran {rel}: {out[-400:]}"
-# Email goes through Superhuman (Kade's work mailbox, config mail.account). The Gmail connector is a different account.
+# Email goes through Superhuman (the user's work mailbox, config mail.account). The Gmail connector is a different account.
 SH_DRAFT = "mcp__claude_ai_Superhuman_Mail__create_or_update_draft"
 SH_SEND = "mcp__claude_ai_Superhuman_Mail__send_draft"
 _send_lock = threading.Lock()
 MAX_REPLY = 20_000
-# Kade, 2026-12-01: attachments and chat.
+# The user, 2026-12-01: attachments and chat.
 UPLOADS = ROOT / "out" / "board" / "uploads"
 CHAT_LOG = ROOT / "out" / "board" / "chat.jsonl"
 MAX_BODY = 70_000_000
@@ -160,12 +160,12 @@ def do_chat(body: dict) -> dict:
     saved = save_files("chat", body.get("files"))
     if not text and not saved:
         raise ValueError("empty message")
-    rec = chat_append({"id": secrets.token_hex(6), "at": fl.now(), "from": "kade", "text": text, "files": saved})
+    rec = chat_append({"id": secrets.token_hex(6), "at": fl.now(), "from": "user", "text": text, "files": saved})
     note = " ".join(text.split())
     att = (" Attachments (open with the Read tool): " + " ".join(saved)) if saved else ""
     woke = fl.wake_chief(
-        f"[board chat] Kade wrote in the board chat: {note}{att} "
-        f"(Answer him on the board with: python3 {ROOT}/out/board/chat_reply.py \"<reply>\")",
+        f"[board chat] the user wrote in the board chat: {note}{att} "
+        f"(Answer them on the board with: python3 {ROOT}/out/board/chat_reply.py \"<reply>\")",
         role="chat",
     )
     return {"ok": True, "message": rec, "delivered": woke}
@@ -195,7 +195,7 @@ def do_chat_stop() -> dict:
 
 
 def cancel_reply(cid: str) -> dict:
-    """Close Kade's Tell Chloe notes on a card that the chief has not been given yet."""
+    """Close the user's Tell Chloe notes on a card that the chief has not been given yet."""
     notes = [e for e in fl.open_events()
              if e["source"] == "board" and e["kind"] == "reply" and e["key"].split("|")[2] == cid]
     if not notes:
@@ -203,9 +203,9 @@ def cancel_reply(cid: str) -> dict:
     if any(e["delivered_at"] for e in notes):
         raise AlreadyDelivered("Chloe already has this note, so it cannot be cancelled")
     for e in notes:
-        fl.close_event(e["id"], "no_effect", "Kade cancelled this note on the board before Chloe had it.")
+        fl.close_event(e["id"], "no_effect", "The user cancelled this note on the board before Chloe had it.")
     with board_state() as st:
-        add_log(entry(st, cid), "Kade cancelled a note before Chloe had it")
+        add_log(entry(st, cid), "The user cancelled a note before Chloe had it")
     log(f"cancelled {len(notes)} queued note(s) on card {cid}")
     return {"ok": True, "cancelled": len(notes)}
 
@@ -242,21 +242,21 @@ def add_log(e: dict, what: str) -> None:
 
 
 def draft_fingerprint(draft: dict | None) -> str:
-    """The draft as Chloe wrote it, without the board's display fields. Kade's saved edits
-    record it, so a later rewrite of the draft by Chloe is told apart from the one he edited."""
+    """The draft as Chloe wrote it, without the board's display fields. The user's saved edits
+    record it, so a later rewrite of the draft by Chloe is told apart from the one they edited."""
     keep = {k: v for k, v in (draft or {}).items() if k not in DRAFT_STATE_FIELDS}
     return hashlib.sha256(json.dumps(keep, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def edits_hold(base: str | None, draft: dict | None) -> bool:
-    """Kade's saved edits still apply: they were made on this version of the draft. Edits saved
+    """The user's saved edits still apply: they were made on this version of the draft. Edits saved
     before bases were recorded have none and keep applying."""
     return base is None or base == draft_fingerprint(draft)
 
 
 def effective_draft(card: dict, e: dict) -> dict | None:
-    """The card's draft with Kade's saved edits, unless Chloe rewrote the draft since he saved:
-    then her new draft wins, so the board never shows or sends his edit of the old one."""
+    """The card's draft with the user's saved edits, unless Chloe rewrote the draft since they saved:
+    then her new draft wins, so the board never shows or sends their edit of the old one."""
     draft = card.get("draft")
     if not draft:
         return None
@@ -267,7 +267,7 @@ def effective_draft(card: dict, e: dict) -> dict | None:
 
 
 def effective_drafts(card: dict, e: dict) -> list[dict] | None:
-    """A multi-draft card's drafts with Kade's edits and each item's send status merged in."""
+    """A multi-draft card's drafts with the user's edits and each item's send status merged in."""
     drafts = card.get("drafts")
     if not isinstance(drafts, list):
         return None
@@ -294,7 +294,7 @@ DRAFT_STATE_FIELDS = ("status", "url", "error", "edited", "label", "draft_sha256
 
 
 def draft_sha256(draft: dict) -> str:
-    """Hash of the draft as it would be sent. The Mac app echoes it to prove what Kade saw."""
+    """Hash of the draft as it would be sent. The Mac app echoes it to prove what the user saw."""
     content = {k: v for k, v in draft.items() if k not in DRAFT_STATE_FIELDS}
     return hashlib.sha256(json.dumps(content, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
@@ -477,7 +477,7 @@ def perform_send(draft: dict) -> dict:
                 args["bcc"] = draft["bcc"]
         SELF_ADDRS = {a for a in [str(fl.load_config().get("mail", {}).get("account", "")).strip().lower()] if a}
         if any(str(a).strip().lower() in SELF_ADDRS for a in (args.get("to") or [])):
-            return {"ok": False, "err": "To names Kade himself, not sent. Put the recipients in the card's To.", "steps": ["refused: To is Kade"]}
+            return {"ok": False, "err": "To names the user, not sent. Put the recipients in the card's To.", "steps": ["refused: To is the user"]}
         made = call_once(SH_DRAFT, args)
         if not made["results"]:
             return {"ok": False, "err": f"could not create the Superhuman draft: {made['err']}", "steps": ["draft failed"]}
@@ -508,10 +508,10 @@ def perform_send(draft: dict) -> dict:
         made_to = _to_list(made_json) or []
         made_to_text = json.dumps(made_to).lower()
         if any(a in made_to_text for a in SELF_ADDRS):
-            return {"ok": False, "err": f"Superhuman addressed draft {draft_id} To Kade himself, not sent (draft left in Superhuman)", "steps": [f"draft {draft_id} made", "refused: To is Kade"]}
+            return {"ok": False, "err": f"Superhuman addressed draft {draft_id} To the user, not sent (draft left in Superhuman)", "steps": [f"draft {draft_id} made", "refused: To is the user"]}
         matched = made["sent_args"] is None or made["sent_args"] == args
         if not matched:
-            # Never send a draft whose words differ from what Kade approved.
+            # Never send a draft whose words differ from what the user approved.
             return {"ok": False, "err": f"draft text differed from the card, not sent (draft {draft_id} left in Superhuman)", "steps": [f"draft {draft_id} made, mismatch"]}
         sent = call_once(SH_SEND, {"draft_id": draft_id})
         if not sent["results"]:
@@ -525,7 +525,7 @@ def perform_send(draft: dict) -> dict:
 
     if kind == "github":
         # One comment on a GitHub PR. With reply_to (a review comment id) it replies in that
-        # review thread. Without it, it posts on the PR conversation. Kade's Send click is the approval.
+        # review thread. Without it, it posts on the PR conversation. The user's Send click is the approval.
         repo, pr = draft["repo"], int(draft["pr"])
         org = fl.load_config().get("github", {}).get("org", "")
         if not org or not re.fullmatch(re.escape(org) + r"/[A-Za-z0-9_.-]+", repo):
@@ -534,7 +534,7 @@ def perform_send(draft: dict) -> dict:
         if draft.get("reply_to"):
             path = f"repos/{repo}/pulls/{pr}/comments/{int(draft['reply_to'])}/replies"
         elif draft.get("path") and draft.get("line"):
-            # Kade, 2026-11-30: a new inline review comment on one line of the PR diff.
+            # The user, 2026-11-30: a new inline review comment on one line of the PR diff.
             file_path, line = str(draft["path"]), int(draft["line"])
             if not re.fullmatch(r"[A-Za-z0-9_./@+-]{1,300}", file_path) or ".." in file_path or line < 1:
                 return {"ok": False, "err": f"bad path or line: {file_path!r}:{line}", "steps": ["github refused"]}
@@ -564,7 +564,7 @@ def perform_send(draft: dict) -> dict:
         except json.JSONDecodeError:
             posted = {}
         steps = ["github comment posted"]
-        # Kade, 2026-11-30: a reply in a review thread also resolves it, unless the draft says "resolve": false.
+        # The user, 2026-11-30: a reply in a review thread also resolves it, unless the draft says "resolve": false.
         if draft.get("reply_to") and draft.get("resolve", True):
             try:
                 _, note = resolve_review_thread(repo, pr, int(draft["reply_to"]))
@@ -743,7 +743,7 @@ def notify_chief(cid: str, kind: str, title: str, detail: str, wake_now: bool) -
     )
     if not added or not wake_now:
         return False
-    if fl.wake_chief(f"[board] Kade acted on card {cid}. Run bin/events open and handle {added[0]['id']}."):
+    if fl.wake_chief(f"[board] the user acted on card {cid}. Run bin/events open and handle {added[0]['id']}."):
         fl.mark_delivered([added[0]["id"]])
         return True
     return False
@@ -794,12 +794,12 @@ def _do_action(cid: str, action: str, body: dict) -> dict:
         preview = one_line if len(one_line) <= 120 else one_line[:119] + "…"
         # The full message goes in the event detail, never cut. The title is only a preview.
         woke = notify_chief(
-            cid, "reply", f"Kade replied on card {cid} ({short}): {preview}",
-            f"Kade's full message (complete, not cut):\n{text}\n\nUpdate out/cards/{cid}.json if needed. "
+            cid, "reply", f"The user replied on card {cid} ({short}): {preview}",
+            f"The user's full message (complete, not cut):\n{text}\n\nUpdate out/cards/{cid}.json if needed. "
             "If this is a correction, follow the Corrections section.", True,
         )
         with board_state() as st:
-            add_log(entry(st, cid), f"Kade: {one_line}")
+            add_log(entry(st, cid), f"User: {one_line}")
         return {"ok": True, "delivered": woke}
 
     if action == "choose":
@@ -812,7 +812,7 @@ def _do_action(cid: str, action: str, body: dict) -> dict:
         if verb and re.fullmatch(r"tk_[0-9a-f]+", task):
             cmd = [str(ROOT / "bin" / "tasks"), verb, task]
             if verb == "cancel":
-                cmd.append("Kade cancelled it on the board")
+                cmd.append("The user cancelled it on the board")
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, cwd=str(ROOT))
             if r.returncode != 0:
                 raise ValueError(f"bin/tasks {verb} {task} failed: {(r.stderr or r.stdout).strip()[:400]}")
@@ -836,10 +836,10 @@ def _do_action(cid: str, action: str, body: dict) -> dict:
             e["choice"] = choice
             e["closed_at"] = fl.now()
             e.pop("snooze_until", None)
-            add_log(e, f"Kade chose: {choice}")
+            add_log(e, f"The user chose: {choice}")
         woke = notify_chief(
-            cid, "choice", f"Kade chose \"{choice}\" on card {cid} ({short})",
-            f"Act on this answer now. The card is closed on the board. If the answer needs more work from Kade, write a new card.{task_note}", True,
+            cid, "choice", f"The user chose \"{choice}\" on card {cid} ({short})",
+            f"Act on this answer now. The card is closed on the board. If the answer needs more work from the user, write a new card.{task_note}", True,
         )
         return {"ok": True, "delivered": woke}
 
@@ -906,8 +906,8 @@ def _do_action(cid: str, action: str, body: dict) -> dict:
     if notice:
         verb = "marked done (handled it)" if notice[0] == "done" else "dismissed (not worth doing)"
         notify_chief(
-            cid, notice[0], f"Kade {verb} card {cid} ({notice[1]})",
-            "No action needed on the card. Note what Kade dismisses: if the same kind of card keeps getting dismissed, propose a rule.", False,
+            cid, notice[0], f"The user {verb} card {cid} ({notice[1]})",
+            "No action needed on the card. Note what the user dismisses: if the same kind of card keeps getting dismissed, propose a rule.", False,
         )
     return {"ok": True}
 
@@ -1000,7 +1000,7 @@ def check_approval(headers, method: str, path: str, raw: bytes) -> None:
 
 
 def write_token_file() -> None:
-    """The per-start token, for the Mac app. Only Kade's user can read it."""
+    """The per-start token, for the Mac app. Only the user's account can read it."""
     fl.STATE.mkdir(parents=True, exist_ok=True)
     tmp = TOKEN_FILE.with_suffix(".tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

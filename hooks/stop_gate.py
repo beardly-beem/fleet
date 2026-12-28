@@ -6,7 +6,7 @@ Implementers (FLEET_ROLE=implementer) may not end a turn without a status write:
 and the Stop check passes once the task has a status line at or after that time.
 
 Only applies to the chief's events session (FLEET_ROLE=chief and FLEET_SESSION=events, set
-by the launch command). Kade's chat pane (FLEET_SESSION=chat) and maintenance sessions in this
+by the launch command). The user's chat pane (FLEET_SESSION=chat) and maintenance sessions in this
 folder are not gated. The chat pane can still close an event it handles with bin/events close.
 
 After 3 blocks in a row it lets the turn end, so a stuck model cannot loop forever.

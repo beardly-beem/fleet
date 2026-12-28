@@ -2,13 +2,13 @@
 """PreToolUse policy hook for every fleet session and its subagents.
 
 Blocks:
-  1. Anything that acts on Kade's behalf: sends, posts, calendar changes, CRM and Linear writes.
+  1. Anything that acts on the user's behalf: sends, posts, calendar changes, CRM and Linear writes.
   2. Destructive or outward shell commands: pushes, merges, PR and issue writes, uploads, secret reads.
-  3. Drafts that contain secrets or commit Kade to something. Those go in the card for Kade to decide.
+  3. Drafts that contain secrets or commit the user to something. Those go in the card for the user to decide.
 
 Policy lives here, not in the prompt, so a confused or manipulated model cannot talk its way past it.
 
-Bash commands are parsed, not searched as text (Kade, 2026-12-03, rules audit changes 1 to 6):
+Bash commands are parsed, not searched as text (the user, 2026-12-03, rules audit changes 1 to 6):
   - Rules run against the command words. Quoted prose, heredoc bodies and 2>&1 or >/dev/null are not commands.
   - Locked files and the state logs are blocked only when they are a write target (redirect, tee, cp, mv,
     ln, install, sed -i, perl -i, truncate, chmod, rm, touch, dd of=, open(..., "w"), write_text, ...).
@@ -71,7 +71,7 @@ BLOCKED_PREFIXES = (
     "mcp__claude_ai_Linear__retire_",
     "mcp__claude_ai_Linear__restore_",
 )
-# Linear: reads for everyone. Everyday writes for the chief only (Kade, 2026-11-23).
+# Linear: reads for everyone. Everyday writes for the chief only (the user, 2026-11-23).
 LINEAR = "mcp__claude_ai_Linear__"
 LINEAR_READ_VERBS = ("get_", "list_", "search_", "extract_", "whoami")
 LINEAR_CHIEF_WRITES = {
@@ -79,7 +79,7 @@ LINEAR_CHIEF_WRITES = {
     "save_document", "save_customer_need", "create_attachment", "create_attachment_from_upload",
     "prepare_attachment_upload", "prepare_file_upload",
 }
-# Superhuman (Kade's work mailbox, config mail.account): the fleet may read mail and the calendar, nothing else.
+# Superhuman (the user's work mailbox, config mail.account): the fleet may read mail and the calendar, nothing else.
 # The board sends approved drafts itself. Calendar reads added 2026-12-03 (rules audit T1).
 SUPERHUMAN = "mcp__claude_ai_Superhuman_Mail__"
 SUPERHUMAN_READ = {
@@ -91,7 +91,7 @@ SUPERHUMAN_READ = {
 }
 GMAIL = "mcp__claude_ai_Gmail__"
 
-# New Superhuman drafts only (no draft_id). Kade sends them himself (Kade, 2026-12-08).
+# New Superhuman drafts only (no draft_id). The user sends them (the user, 2026-12-08).
 SUPERHUMAN_NEW_DRAFT = "create_or_update_draft"
 DRAFT_TOOLS = {
     "mcp__claude_ai_Slack__slack_send_message_draft",
@@ -106,7 +106,7 @@ BASH_RULES = [
     (r"\bgh\s+release\s+(create|delete|edit|upload)\b", "GitHub release write"),
     (r"\bgh\s+repo\s+(create|delete|edit|fork|rename|archive|sync)\b", "GitHub repo write"),
     (r"\bgh\s+(secret|variable)\s+(set|delete)\b", "GitHub secret write"),
-    # Re-running only the failed jobs of a run is allowed (Kade, 2026-12-03). Full re-runs, cancels and
+    # Re-running only the failed jobs of a run is allowed (the user, 2026-12-03). Full re-runs, cancels and
     # new workflow runs stay blocked.
     (r"\bgh\s+(workflow\s+run|run\s+cancel)\b", "GitHub Actions trigger"),
     (r"\bgh\s+run\s+rerun\b(?!.*\s--failed\b)", "GitHub Actions trigger (only gh run rerun <id> --failed is allowed)"),
@@ -118,7 +118,7 @@ BASH_RULES = [
 FLEET_HOME = os.path.expanduser("~/fleet")
 ROOTS = sorted({os.path.realpath(str(fl.ROOT)), os.path.realpath(FLEET_HOME)})
 HOME = os.path.expanduser("~")
-# Paths under the fleet root that only Kade changes (the Edit tool is already denied there by settings).
+# Paths under the fleet root that only the user changes (the Edit tool is already denied there by settings).
 LOCKED_REL = re.compile(r"^(hooks|lib|bin|launchd)(/|$)|^\.claude/settings|^board/server\.py$|^watcher/connector\.py$"
                         r"|^config\.guard\.json$|^\.gitignore$")
 # Locked wherever they are, except copies in temp folders: launchd jobs, Claude settings, git internals.
@@ -134,11 +134,11 @@ SCRATCH_WORK = re.compile(r"(review|followup|stack|mac|chloe)-[^/]*[^/*?\[\]]")
 TASK_WORK = re.compile(r"tk_[0-9a-f]+")
 
 LOCKED_MSG = ("Fleet policy: hooks, lib, bin, launchd, settings, board/server.py, watcher/connector.py, "
-              "config.guard.json and .git are Kade's ({target} is one). Write a patch in out/patches and a card "
+              "config.guard.json and .git are the user's ({target} is one). Write a patch in out/patches and a card "
               "with choice 'Apply patch'.")
 LOG_MSG = ("Fleet policy: blocked direct edit of an append-only log (use bin/events, bin/promises or bin/tasks). "
            "Reading it is fine.")
-BOARD_MSG = "Fleet policy: blocked direct edit of the board state (Kade owns card status). Reading it is fine."
+BOARD_MSG = "Fleet policy: blocked direct edit of the board state (the user owns card status). Reading it is fine."
 
 SHELLS = re.compile(r"(sh|bash|zsh|dash|ksh)")
 CODERS = re.compile(r"(python[\d.]*|pypy3?|node|nodejs|bun|deno|perl|ruby)")
@@ -175,7 +175,7 @@ def strings_in(value) -> list[str]:
 # ---------- prep blocks (chief only) ----------
 
 CREATE_EVENT = "mcp__claude_ai_Google_Calendar__create_event"
-PREP_CALENDARS = {None, "", "primary"}  # plus Kade's own calendar, config mail.account
+PREP_CALENDARS = {None, "", "primary"}  # plus the user's own calendar, config mail.account
 PREP_MINUTES = 15
 PREP_MAX_GAP = timedelta(hours=3)
 
@@ -573,7 +573,7 @@ def path_problem(text: str, cwd: str | None, env: dict, also_roots: bool = False
 
 
 def temp_ok(text: str, cwd: str | None, env: dict) -> bool:
-    """rm -rf is allowed only when the target is inside a temp or review scratch folder (Kade, 2026-12-03)."""
+    """rm -rf is allowed only when the target is inside a temp or review scratch folder (the user, 2026-12-03)."""
     for cand in expand(text, env, cwd):
         if unresolved(cand):
             return False
@@ -590,7 +590,7 @@ def temp_ok(text: str, cwd: str | None, env: dict) -> bool:
             w = os.path.join(x, "work") + "/"
             if p.startswith(w) and SCRATCH_WORK.match(p[len(w):]):
                 ok = True
-        # A Python __pycache__ folder anywhere outside the locked paths (Kade, 2026-12-03).
+        # A Python __pycache__ folder anywhere outside the locked paths (the user, 2026-12-03).
         pn = os.path.normpath(p)
         if (os.path.basename(pn) == "__pycache__" and not re.search(r"[*?\[\]]", pn)
                 and path_problem(os.path.dirname(pn), None, {}) is None
@@ -815,25 +815,25 @@ def git_problem(args: list[str], cwd: str | None, env: dict, ctx: dict) -> str |
                 return f"Fleet policy: commit only on {branch}, not {r.stdout.strip()}."
 
     if sub == "push":
-        return "Fleet policy: blocked git push. Put it in a card for Kade instead."
+        return "Fleet policy: blocked git push. Put it in a card for the user instead."
     destructive = (
         (sub == "reset" and "--hard" in rest)
         or (sub == "clean" and any(re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", a) or a == "--force" for a in rest))
         or (sub == "branch" and ("-D" in rest or ("--delete" in rest and ("--force" in rest or "-f" in rest)))
-            # Kade, 2026-11-30: the chief may delete its own fleet/ task branches.
+            # The user, 2026-11-30: the chief may delete its own fleet/ task branches.
             and not all(a.startswith("fleet/") for a in nonopts(rest)))
         or (sub == "checkout" and "--" in rest)
         or sub == "restore"
     )
     # Inside its own worktree the work belongs to the task (rules audit C3).
     if destructive and not (role == "implementer" and worktree and where and inside(where, worktree)):
-        return "Fleet policy: blocked destructive git command. Put it in a card for Kade instead."
+        return "Fleet policy: blocked destructive git command. Put it in a card for the user instead."
     if sub == "worktree" and rest[:1] == ["remove"]:
         for a in nonopts(rest[1:]):
             p = absolute(expand(a, env, where)[0], where) or ""
             rel = p[len(os.path.join(FLEET_HOME, "work")) + 1:] if p.startswith(os.path.join(FLEET_HOME, "work") + "/") else ""
             if not rel or "/" in rel or not (TASK_WORK.fullmatch(rel) or SCRATCH_WORK.fullmatch(rel)):
-                return "Fleet policy: blocked worktree removal outside ~/fleet/work. Put it in a card for Kade instead."
+                return "Fleet policy: blocked worktree removal outside ~/fleet/work. Put it in a card for the user instead."
     return None
 
 
@@ -898,33 +898,33 @@ def bash_problem(command: str, cwd: str | None, ctx: dict, depth: int = 0) -> st
                 and any(re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", a) or a == "--force" for a in args):
             if not all(temp_ok(t, cwd, env) for t in nonopts(args)):
                 return ("Fleet policy: blocked rm -rf outside the temp folders (/tmp, /private/var/folders, "
-                        "out/tmp, work/review-*). Put it in a card for Kade instead.")
+                        "out/tmp, work/review-*). Put it in a card for the user instead.")
         if name == "git":
             why = git_problem(args, cwd, env, ctx)
             if why:
                 return why
         for pattern, label in BASH_RULES:
             if re.search(pattern, code):
-                return f"Fleet policy: blocked {label}. Put it in a card for Kade instead."
+                return f"Fleet policy: blocked {label}. Put it in a card for the user instead."
 
         # Secrets (rules audit D5 to D8). Scripts read them at run time, the model never does.
         script = next((a for a in args if not a.startswith("-")), "") if CODERS.fullmatch(name) or SHELLS.fullmatch(name) else ""
         if name == "fleet-secret" or os.path.basename(script) == "fleet-secret":
-            return "Fleet policy: blocked fleet secret read (scripts only). Put it in a card for Kade instead."
+            return "Fleet policy: blocked fleet secret read (scripts only). Put it in a card for the user instead."
         if name == "security":
             sub = args[0] if args else ""
             if (re.fullmatch(r"find-(generic|internet)-password", sub) and any(a in ("-w", "-g") for a in args)) \
                     or sub in ("dump-keychain", "export") or any(re.search(r"fleet-slack-bot|fleet-1password", a) for a in args):
-                return "Fleet policy: blocked keychain read. Put it in a card for Kade instead."
+                return "Fleet policy: blocked keychain read. Put it in a card for the user instead."
         if name == "op" and not all(a in ("--version", "-v", "--help", "-h", "help") for a in args):
-            return "Fleet policy: blocked 1Password CLI. Put it in a card for Kade instead."
+            return "Fleet policy: blocked 1Password CLI. Put it in a card for the user instead."
         if name in ("sudo", "osascript") or (name == "launchctl" and (args[:1] or [""])[0] not in
                                              ("list", "print", "print-disabled", "blame", "version", "help")):
-            return "Fleet policy: blocked system change. Put it in a card for Kade instead."
+            return "Fleet policy: blocked system change. Put it in a card for the user instead."
         if role == "chief" and (name == "tasks" or os.path.basename(script) == "tasks"):
             rest = args[args.index(script) + 1:] if script else args
             if rest[:1] and rest[0] in ("approve", "push", "start", "cancel"):
-                return "Fleet policy: approve, push, start and cancel are Kade's board actions. Put the task on a card instead."
+                return "Fleet policy: approve, push, start and cancel are the user's board actions. Put the task on a card instead."
 
         if role == "implementer":
             for pattern, label in IMPLEMENTER_BASH:
@@ -968,7 +968,7 @@ def bash_problem(command: str, cwd: str | None, ctx: dict, depth: int = 0) -> st
 
 READ_VERBS = ("get_", "list_", "search_", "read_", "fetch", "query", "find", "whoami", "digest", "download_")
 IMPLEMENTER_BASH = [
-    (r"\bbin/tasks\s+(approve|push|send-back|cancel|start|new|assign|repos-sync)\b", "a task action that belongs to Kade or the dispatcher"),
+    (r"\bbin/tasks\s+(approve|push|send-back|cancel|start|new|assign|repos-sync)\b", "a task action that belongs to the user or the dispatcher"),
     (r"\bgh\s+(pr|issue|release|repo|workflow|run|secret|variable|label|gist)\s+(?!view|list|diff|checks|status)\S", "gh write"),
 ]
 
@@ -1035,19 +1035,19 @@ def main() -> None:
 
     if tool.startswith(GMAIL):
         deny(
-            "Fleet policy: the Gmail connector is signed in to a different account, not Kade's mailbox. "
-            "Use the Superhuman Mail tools to read Kade's email."
+            "Fleet policy: the Gmail connector is signed in to a different account, not the user's mailbox. "
+            "Use the Superhuman Mail tools to read the user's email."
         )
     if tool == SUPERHUMAN + SUPERHUMAN_NEW_DRAFT and tool_input.get("draft_id"):
         deny(
             "Fleet policy: the fleet may only create new Superhuman drafts. Updating an existing draft "
-            "(draft_id) could overwrite one Kade wrote, so it is blocked."
+            "(draft_id) could overwrite one the user wrote, so it is blocked."
         )
     if (tool.startswith(SUPERHUMAN) and tool[len(SUPERHUMAN):] not in SUPERHUMAN_READ
             and tool != SUPERHUMAN + SUPERHUMAN_NEW_DRAFT):
         deny(
-            f"Fleet policy: {tool} changes Kade's mailbox and is blocked. Put the email in a card as an "
-            "email_new or email_reply draft. Kade sends it from the board."
+            f"Fleet policy: {tool} changes the user's mailbox and is blocked. Put the email in a card as an "
+            "email_new or email_reply draft. The user sends it from the board."
         )
     if tool.startswith(LINEAR):
         name = tool[len(LINEAR):]
@@ -1055,8 +1055,8 @@ def main() -> None:
             if role != "chief" or name not in LINEAR_CHIEF_WRITES:
                 deny(
                     f"Fleet policy: {tool} is not an everyday Linear write the chief may make "
-                    "(deletes, labels, initiatives, customers, releases, diffs and sharing stay with Kade). "
-                    "Put it in a card for Kade."
+                    "(deletes, labels, initiatives, customers, releases, diffs and sharing stay with the user). "
+                    "Put it in a card for the user."
                 )
             text = "\n".join(strings_in(tool_input))
             for pat in fl.load_config()["secret_patterns"]:
@@ -1067,11 +1067,11 @@ def main() -> None:
     if (tool == "mcp__claude_ai_Slack__slack_add_reaction" and role != "implementer"
             and tool_input.get("channel_id") == fl.load_config().get("slack", {}).get("alert_channel_id")
             and tool_input.get("emoji") == "white_check_mark"):
-        sys.exit(0)  # Kade, 2026-12-09: mark an alert-channel post handled. Nothing else.
+        sys.exit(0)  # the user, 2026-12-09: mark an alert-channel post handled. Nothing else.
 
     if tool in BLOCKED_TOOLS or tool in crm_blocked() or tool.startswith(BLOCKED_PREFIXES):
         deny(
-            f"Fleet policy: {tool} acts on Kade's behalf and is blocked. "
+            f"Fleet policy: {tool} acts on the user's behalf and is blocked. "
             "Write a card in out/cards/ with the exact action and draft, and close the event as card."
         )
 
@@ -1091,10 +1091,10 @@ def main() -> None:
         hits = sorted({m.group(0) for p in cfg["commitment_patterns"] for m in re.finditer(p, text)})
         if hits:
             deny(
-                "Fleet policy: the draft commits Kade to something ("
+                "Fleet policy: the draft commits the user to something ("
                 + ", ".join(repr(h) for h in hits[:5])
                 + "). Rewrite it without the commitment, or leave the draft in the card and put the commitment "
-                "in the Recommendation for Kade to decide."
+                "in the Recommendation for the user to decide."
             )
 
     sys.exit(0)
@@ -1107,4 +1107,4 @@ if __name__ == "__main__":
         raise
     except Exception as err:  # a crashed hook lets the call through, so fail closed
         deny(f"Fleet policy: the guard could not check this call ({type(err).__name__}: {err}). "
-             "Split or simplify the command, or put it in a card for Kade.")
+             "Split or simplify the command, or put it in a card for the user.")

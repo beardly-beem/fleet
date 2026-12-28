@@ -77,7 +77,7 @@ def _run_one(name: str, args: dict, paginate: bool) -> tuple[list[str], float | 
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=180, cwd=WORKDIR, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired as err:
-        # Kade, 2026-12-03: keep what a hung call printed.
+        # The user, 2026-12-03: keep what a hung call printed.
         def _tail(b):
             return (b.decode(errors="replace") if isinstance(b, bytes) else (b or ""))[-2000:]
         try:

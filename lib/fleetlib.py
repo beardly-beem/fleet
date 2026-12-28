@@ -226,18 +226,18 @@ def rex_json(*args: str):
 
 
 # Two chief sessions share the Rex session. "events" gets every wake-up from the watcher,
-# the board and scheduled jobs, and is the only one the Stop hook gates. "chat" is Kade's
+# the board and scheduled jobs, and is the only one the Stop hook gates. "chat" is the user's
 # conversation pane; nothing is typed into it automatically. Callers default to "events".
 CHIEF_SESSIONS = STATE / "chief_sessions.json"
 ROLE_NOTES = {
     "events": (
         "You are the events session of the chief of staff. The watcher, the board and scheduled jobs "
-        "deliver wake-ups to this window. Handle and close every delivered event. Kade talks to the "
+        "deliver wake-ups to this window. Handle and close every delivered event. The user talks to the "
         "chief in a separate chat window."
     ),
     "chat": (
-        "You are Kade's chat window for the chief of staff. Wake-ups, board events and scheduled jobs "
-        "go to the separate events session, not here. Do not pick up open events on your own. If Kade "
+        "You are the user's chat window for the chief of staff. Wake-ups, board events and scheduled jobs "
+        "go to the separate events session, not here. Do not pick up open events on your own. If the user "
         "asks you to handle one, handle it and close it with bin/events close."
     ),
 }
@@ -301,7 +301,7 @@ def resume_id(role: str) -> str | None:
     if sid and (_projects_dir() / f"{sid}.jsonl").exists():
         return sid
     if role == "chat":
-        # Kade's pane from before the split was started without a saved id. Find it by its name.
+        # The user's pane from before the split was started without a saved id. Find it by its name.
         return _named_session(window_label("chat"))
     return None
 
@@ -405,7 +405,7 @@ def wait_until_idle(max_seconds: int = 900, poll: int = 20, role: str = "events"
 
 
 def wake_chief(text: str, role: str = "events") -> bool:
-    """Type a wake-up into the events window (never Kade's chat pane unless role="chat")."""
+    """Type a wake-up into the events window (never the user's chat pane unless role="chat")."""
     cfg = load_config()
     wid = chief_window(role)
     if not wid:
@@ -417,7 +417,7 @@ def wake_chief(text: str, role: str = "events") -> bool:
 
 
 def interrupt_chat() -> bool:
-    """Press Esc once in Kade's chat pane, as he would to stop Chloe's turn. Only the chat
+    """Press Esc once in the user's chat pane, as he would to stop Chloe's turn. Only the chat
     pane: the events pane may be in the middle of other work. False when it is not open."""
     cfg = load_config()
     wid = chief_window("chat")

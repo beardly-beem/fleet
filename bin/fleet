@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fleet control.
 
-  fleet up        start the chief's events window and Kade's chat pane if they are not running
+  fleet up        start the chief's events window and the user's chat pane if they are not running
                   (each resumes its own last conversation)
   fleet fresh     restart the events window in a brand-new session (refuses while it is working;
                   --force overrides). fleet fresh chat does the same for the chat pane.
