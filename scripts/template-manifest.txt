@@ -29,7 +29,7 @@ curated	d128b1705994dae9ee98042b3669847fd6dbb7c8	bin/fleet-secret
 curated	15bd13d9c510610c5734f9e1ffa6bead41033bb4	bin/install-launchd
 mirror	-	bin/promises
 curated	4b8b62ba723a15f183a3f14a3ae3ad2a8e97cc69	bin/publish-page
-mirror	-	bin/slack-post
+curated	7e771f8524af2e9e10538a83866adf8a8ec7f42a	bin/slack-post
 mirror	-	bin/tasks
 curated	d16b36746d93a82bafbd241c68e5f360c0c51a24	board/index.html
 mirror	-	board/projects.py

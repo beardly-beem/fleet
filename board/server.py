@@ -76,7 +76,7 @@ def run_patch(card: dict) -> str:
     if not p.is_file():
         raise ValueError(f"{rel} is missing")
     if hashlib.sha256(p.read_bytes()).hexdigest() != str(card.get("patch_sha256", "")):
-        raise ValueError(f"{rel} changed since the card was written. Ask Chloe to check it and update the card.")
+        raise ValueError(f"{rel} changed since the card was written. Ask the agent to check it and update the card.")
     args = [str(a) for a in (card.get("patch_args") or [])]
     if any(not re.fullmatch(r"[^\x00-\x1f`$]{1,200}", a) for a in args):
         raise ValueError("patch_args has an unsafe value")
@@ -178,7 +178,7 @@ _last_stop: list[float | None] = [None]  # monotonic time of the last Esc, None 
 
 
 class AlreadyDelivered(Exception):
-    """The note is with Chloe already, so it can no longer be cancelled."""
+    """The note is with the agent already, so it can no longer be cancelled."""
 
 
 def do_chat_stop() -> dict:
@@ -195,17 +195,17 @@ def do_chat_stop() -> dict:
 
 
 def cancel_reply(cid: str) -> dict:
-    """Close the user's Tell Chloe notes on a card that the chief has not been given yet."""
+    """Close the user's open notes on a card that the chief has not been given yet."""
     notes = [e for e in fl.open_events()
              if e["source"] == "board" and e["kind"] == "reply" and e["key"].split("|")[2] == cid]
     if not notes:
         raise LookupError(f"no open note on card {cid}")
     if any(e["delivered_at"] for e in notes):
-        raise AlreadyDelivered("Chloe already has this note, so it cannot be cancelled")
+        raise AlreadyDelivered("The agent already has this note, so it cannot be cancelled")
     for e in notes:
-        fl.close_event(e["id"], "no_effect", "The user cancelled this note on the board before Chloe had it.")
+        fl.close_event(e["id"], "no_effect", "The user cancelled this note on the board before the agent had it.")
     with board_state() as st:
-        add_log(entry(st, cid), "The user cancelled a note before Chloe had it")
+        add_log(entry(st, cid), "The user cancelled a note before the agent had it")
     log(f"cancelled {len(notes)} queued note(s) on card {cid}")
     return {"ok": True, "cancelled": len(notes)}
 
@@ -242,8 +242,8 @@ def add_log(e: dict, what: str) -> None:
 
 
 def draft_fingerprint(draft: dict | None) -> str:
-    """The draft as Chloe wrote it, without the board's display fields. The user's saved edits
-    record it, so a later rewrite of the draft by Chloe is told apart from the one they edited."""
+    """The draft as the agent wrote it, without the board's display fields. The user's saved edits
+    record it, so a later rewrite of the draft by the agent is told apart from the one they edited."""
     keep = {k: v for k, v in (draft or {}).items() if k not in DRAFT_STATE_FIELDS}
     return hashlib.sha256(json.dumps(keep, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
@@ -255,8 +255,8 @@ def edits_hold(base: str | None, draft: dict | None) -> bool:
 
 
 def effective_draft(card: dict, e: dict) -> dict | None:
-    """The card's draft with the user's saved edits, unless Chloe rewrote the draft since they saved:
-    then her new draft wins, so the board never shows or sends their edit of the old one."""
+    """The card's draft with the user's saved edits, unless the agent rewrote the draft since they saved:
+    then the new draft wins, so the board never shows or sends their edit of the old one."""
     draft = card.get("draft")
     if not draft:
         return None
@@ -400,7 +400,7 @@ def all_cards() -> list[dict]:
 
 
 def open_replies() -> dict[str, bool]:
-    """Cards whose Tell Chloe note is not handled yet: {card id: Chloe has it}."""
+    """Cards whose note is not handled yet: {card id: the agent has it}."""
     out: dict[str, bool] = {}
     for e in fl.open_events():
         if e["source"] == "board" and e["kind"] == "reply":

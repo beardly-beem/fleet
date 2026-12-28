@@ -477,7 +477,7 @@ FLEET_INTERNALS = re.compile(
     r"|/Users/[A-Za-z0-9._-]+/|~/fleet\b"
     r"|\bChloe\b"
     r"|\blane-(?:graph|sync|tools|platform|surfaces)\b"
-    r"|\b(?:Apply patch|Tell Chloe|board card|chief of staff|chief-of-staff)\b"
+    r"|\b(?:Apply patch|Tell the agent|board card|chief of staff|chief-of-staff)\b"
     r"|\bthe fleet\b|\bfleet (?:task|card|session|board|lane|plan)s?\b"
     r"|\b(?:memory/rules|docs/implementer|docs/card-check)\.md\b"
 )
