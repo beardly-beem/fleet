@@ -74,7 +74,7 @@ QUESTIONS=(
   "name|Your full name||name|yes"
   "email|Your work email||email|yes"
   "timezone|Your time zone|@tz|timezone|yes"
-  "agent_name|The agent's name|Chloe|name|yes"
+  "agent_name|A name for your agent||name|yes"
   "github_user|Your GitHub username||github| (optional)"
   "slack_user_id|Your Slack user id (Profile, More, Copy member ID)||slack_user| (optional)"
   "slack_dm_channel_id|The DM channel id where the agent posts to you||slack_dm| (optional)"

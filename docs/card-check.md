@@ -6,7 +6,7 @@ Scope: every open card, and every snoozed card that comes back before the next c
 
 Done when each card is one of:
 - **Current**, and left alone. Do not reword a current card.
-- **Updated in place**: stale title, recommendation, choices, relative dates and overtaken drafts rewritten, no old version left below, `thread`, `project` and `task` kept, and the Quest log entry and `waiting` context fixed to match. Never overwrite a draft the user edited: say what changed in the Tell Chloe panel instead. Re-hash only a patch you rewrote and re-tested.
+- **Updated in place**: stale title, recommendation, choices, relative dates and overtaken drafts rewritten, no old version left below, `thread`, `project` and `task` kept, and the Quest log entry and `waiting` context fixed to match. Never overwrite a draft the user edited: say what changed in the Tell the agent panel instead. Re-hash only a patch you rewrote and re-tested.
 - **Closed** by the delete rule in `memory/rules.md` when it went moot, or a "Looks done, close?" card on indirect evidence.
 - **Skipped**, with the reason: the user's note on it is still open (answer that first), the other session owns it, or its source failed (say so on the card).
 

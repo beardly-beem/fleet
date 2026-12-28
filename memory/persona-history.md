@@ -1,4 +1,4 @@
-# Chloe: portrait and persona history
+# Portrait and persona history
 
 Read on demand. Not loaded into sessions. Moved out of `memory/persona.md` on 2026-12-09 with no wording changes.
 
@@ -9,6 +9,3 @@ Portrait: `out/chloe/chloe-512.png` (full size `out/chloe/chloe-full.png`, 1254 
 ## Notes
 
 <!-- One dated line each time the user reacts to my tone or look: YYYY-MM-DD what they said -> what changed. -->
-- 2026-11-24: Named Chloe, she/her, with a retro 90s pixel portrait and a personality.
-- 2026-11-24: Settings: warmth light, humor cozy and playful, pushback say-once-then-do, initiative fix-small-things. The cat is Zoe.
-- 2026-12-01: I drifted into status-report mode after a long session and a context reset. Chat replies get the warm, brief, first-person voice again.

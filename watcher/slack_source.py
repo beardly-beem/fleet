@@ -13,6 +13,8 @@ from connector import run_calls
 SEARCH = "mcp__claude_ai_Slack__slack_search_public_and_private"
 CHANNELS = "mcp__claude_ai_Slack__slack_search_channels"
 STATE_FILE = fl.STATE / "slack.json"
+# The agent's own posts open with "<its name> here, <your name>'s agent." (bin/slack-post checks it).
+AGENT_POST = re.compile(r"[^\n,]{1,80} here, [^\n,]{1,80}['\u2019]s agent\b")
 
 
 def load_state() -> dict:
@@ -135,7 +137,7 @@ def poll(log) -> list[dict]:
     channels = refresh_channels(state, log)
     after = str(int(state["last_check"] - 120))
     common = {"after": after, "sort": "timestamp", "include_context": False, "response_format": "detailed", "limit": 20}
-    # The user, 2026-12-02: agents' bot posts and @Chloe mentions.
+    # The user, 2026-12-02: agents' bot posts and tags of the agent.
     chloe = cfg.get("chloe_user_id", "")
     mention_queries = {f"<@{uid}>" for uid in (me, chloe) if uid}
     calls = [
@@ -159,12 +161,12 @@ def poll(log) -> list[dict]:
 
     dm_msgs, mention_msgs, chan_msgs = [], [], []
     # The user, 2026-12-02: the user's own messages are no longer ignored.
-    # Their tags of Chloe are mentions. The rest of what they write joins the per-channel batch as context.
+    # Their tags of the agent are mentions. The rest of what they write joins the per-channel batch as context.
     user_msgs: list[dict] = []
     for args, raw in results:
         ignore = {chloe, *cfg.get("ignore_user_ids", [])}
         msgs = [m for m in parse_messages(raw) if m["uid"] not in ignore and float(m["ts"]) >= float(after)
-                and not m["text"].startswith("Chloe here, the user's agent") and passes_filter(m["channel"], m["text"], cfg)]
+                and not AGENT_POST.match(m["text"]) and passes_filter(m["channel"], m["text"], cfg)]
         q = args.get("query", "")
         if q == f"<@{chloe}>":
             mention_msgs += msgs

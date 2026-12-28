@@ -136,7 +136,7 @@ Builds on the board spec already in progress:
 
 | Grok bot | Claude fleet | When |
 |---|---|---|
-| Chloe (triage, standup) | chief, 8am digest | done |
+| The agent (triage, standup) | chief, 8am digest | done |
 | Paulie (prep) | `prep` subagent | done (prep blocks still open, see questions) |
 | Samantha (commitment sweep) | chief 5:30pm sweep into promises and Linear | phase 2 |
 | Parker, 3 temp PMs | projects (section 6) | phase 2 |

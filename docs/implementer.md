@@ -28,7 +28,7 @@ Done when:
    - only tests that pin an acceptance criterion or a bug you fixed (never delete or weaken a test already on the base branch unless the spec changes that behavior);
    - no leftovers from earlier attempts: dead code, unused flags, debug output, stale comments, anything outside the spec and plan;
    - concerns kept apart (below), each acceptance criterion met in the final code, and no changes outside your own diff;
-   - nothing internal to the fleet in code, comments, tests or commits: fleet paths, `tk_`, `ev_` or `pr_` ids, fleet commands, Chloe or lane names (the push refuses these). Claude session links and trailers are fine.
+   - nothing internal to the fleet in code, comments, tests or commits: fleet paths, `tk_`, `ev_` or `pr_` ids, fleet commands, the agent or lane names (the push refuses these). Claude session links and trailers are fine.
    Rerun the checks after the pass and say in your status what you removed.
 3. **`~/fleet/out/plans/<task>.result.md` is written.** It becomes the PR description, so write it for an engineer outside the fleet, with the steps themselves and no pointers to the plan:
    - `## Summary`: one to three plain sentences.

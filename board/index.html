@@ -290,7 +290,7 @@ textarea.small { min-height: 72px; }
    narrower windows so the decision is always in view. */
 .decide { margin-top: 16px; }
 
-/* Attachments on Tell Chloe and in the chat (the user, 2026-12-01). */
+/* Attachments on Tell the agent and in the chat (the user, 2026-12-01). */
 .attach-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
@@ -301,7 +301,7 @@ textarea.small { min-height: 72px; }
 .fchip button { border: 0; background: none; color: var(--eg-fg-muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }
 textarea.dragover { outline: 2px dashed var(--eg-focus-ring); }
 
-/* Tell Chloe: third panel, a drawer on narrow windows (the user, 2026-12-02). */
+/* Tell the agent: third panel, a drawer on narrow windows (the user, 2026-12-02). */
 .side { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--eg-border); background: var(--eg-bg); }
 .side-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--eg-border); }
 .side-head h2 { flex: 1; font-size: 15px; }
@@ -336,7 +336,7 @@ textarea.dragover { outline: 2px dashed var(--eg-focus-ring); }
 .sp-foot { padding: 8px 14px; border-top: 1px solid var(--eg-border); font-size: 12px; color: var(--eg-fg-subtle); }
 .sp-empty { padding: 24px; text-align: center; color: var(--eg-fg-subtle); }
 
-/* Chat with Chloe. */
+/* Chat with the agent. */
 .chat { display: flex; flex-direction: column; min-height: 0; }
 .chat-log { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 4px 2px 14px; max-height: 58vh; }
 .chat-in { padding-top: 14px; border-top: 1px solid var(--eg-border); }
@@ -434,15 +434,15 @@ textarea.dragover { outline: 2px dashed var(--eg-focus-ring); }
 </head>
 <body>
 <header class="topbar">
-  <img class="avatar" src="/chloe.png" alt="Chloe">
-  <h1>Chloe's board</h1>
+  <img class="avatar" src="/chloe.png" alt="Your agent">
+  <h1>Your board</h1>
   <span class="greet" id="greet"></span>
   <span class="count" id="count"></span>
   <span class="spacer"></span>
   <span class="updated" id="updated"></span>
   <span class="usage" id="usage" hidden></span>
   <button class="btn ghost icon-btn" id="search-top" title="Search cards (&#8984;K)" aria-label="Search cards"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-  <button class="btn ghost icon-btn" id="chat-top" title="Chat with Chloe (&#8984;.)" aria-label="Chat with Chloe"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="badge" id="chat-badge" hidden></span></button>
+  <button class="btn ghost icon-btn" id="chat-top" title="Chat with the agent (&#8984;.)" aria-label="Chat with the agent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="badge" id="chat-badge" hidden></span></button>
   <button class="btn ghost" id="theme" title="Switch light or dark">Theme</button>
 </header>
 <div class="banner" id="banner" hidden></div>
@@ -457,7 +457,7 @@ textarea.dragover { outline: 2px dashed var(--eg-focus-ring); }
 <div class="layout no-side" id="layout">
   <nav class="list" id="list" aria-label="Cards"></nav>
   <main class="detail" id="detail"><div class="placeholder">Pick a card. Start with the Quest log.</div></main>
-  <aside class="side" id="side" aria-label="Tell Chloe" hidden></aside>
+  <aside class="side" id="side" aria-label="Tell the agent" hidden></aside>
 </div>
 <div class="side-backdrop" id="side-backdrop"></div>
 
@@ -466,7 +466,7 @@ const TOKEN = "__BOARD_TOKEN__";
 let attack = null;
 const SOURCES = { slack: "Slack", gmail: "Email", email: "Email", github: "GitHub", linear: "Linear", calendar: "Calendar", promise: "Promise", watcher: "Watcher", card: "Card", other: "Other" };
 let cards = [];
-let replying = {}; // Tell Chloe notes still open: {card id: Chloe has it}
+let replying = {}; // Tell the agent notes still open: {card id: the agent has it}
 let selected = null;
 let dirty = false;
 
@@ -811,10 +811,10 @@ document.addEventListener("click", (e) => {
   document.getElementById("detail").scrollTop = 0;
 });
 const DOTS = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
-/* Open Tell Chloe note on a card: dots once Chloe has it, "Queued" until then (the user, 2026-12-02). */
+/* An open note on a card: dots once the agent has it, "Queued" until then (the user, 2026-12-02). */
 function workingHtml(id) {
   if (!(id in replying)) return "";
-  return replying[id] ? `<span class="working" role="img" aria-label="Chloe is on it">${DOTS}</span>` : '<span class="working">Queued</span>';
+  return replying[id] ? `<span class="working" role="img" aria-label="The agent is on it">${DOTS}</span>` : '<span class="working">Queued</span>';
 }
 function cardItem(c, showProj) {
   const pname = (c.project && c.project.name) || "";
@@ -828,11 +828,11 @@ function renderList() {
   const D = viewData();
   const n = D.all.length;
   document.getElementById("count").textContent = n ? `${n} need${n === 1 ? "s" : ""} you` : "All clear";
-  document.title = n ? `(${n}) Chloe's board` : "Chloe's board";
+  document.title = n ? `(${n}) Your board` : "Your board";
   if (!view) setView(D.now.length ? "now" : "all");
   const lateN = D.waiting.filter(waitLate).length;
   const primary = [
-    ["now", "Quest log", "Needs you now, ranked by Chloe", D.now.length],
+    ["now", "Quest log", "Needs you now, ranked by the agent", D.now.length],
     ["quick", "Quick", "Small things, a few minutes each", D.quick.length],
     ["focus", "Focus", "Big things that need a block of time", D.focus.length],
   ];
@@ -841,7 +841,7 @@ function renderList() {
     ["snoozed", "Snoozed", `${D.snoozed.length} parked`, ""],
     ["waiting", "Waiting on people", `${D.waiting.length} waiting${lateN ? ` · ${lateN} late` : ""}`, lateN ? "late" : ""],
     ["closed", "Closed this week", `${D.closed.length} closed`, ""],
-    ["chat", "Chat with Chloe", chatUnread ? `${chatUnread} new from Chloe` : "Anything, no card needed", chatUnread ? "new" : ""],
+    ["chat", "Chat with the agent", chatUnread ? `${chatUnread} new from the agent` : "Anything, no card needed", chatUnread ? "new" : ""],
     ["projects", "Projects", projects === null ? "Loading" : projects === false ? "Not on this board" : `${pjRows(projects).filter((p) => p.key !== "other").length} open`, ""],
   ];
   let html = `<div class="nav" role="tablist" aria-label="Views">`;
@@ -876,7 +876,7 @@ function renderList() {
     });
     if (D.qs.length && !D.now.length) html += `<div class="empty">Quest log cleared. Zoe is very proud of you.</div>`;
   } else if (view === "chat") {
-    html += `<div class="empty">Ask Chloe anything here. Messages go straight to her chat window and she answers on this page. Paste or attach screenshots and files.</div>`;
+    html += `<div class="empty">Ask the agent anything here. Messages go straight to the agent's chat window, and the answers show on this page. Paste or attach screenshots and files.</div>`;
   } else if (view === "projects") {
     html += pjListHtml();
   } else if (view === "waiting") {
@@ -1020,7 +1020,7 @@ function pjItems(p) {
 }
 function renderProject(el, key) {
   const p = pjFind(key);
-  if (!p) { el.innerHTML = '<div class="placeholder">That item is gone. Chloe may have closed it.</div>'; return; }
+  if (!p) { el.innerHTML = '<div class="placeholder">That item is gone. The agent may have closed it.</div>'; return; }
   const r = pjRow(p), items = pjItems(p);
   const note = key === "other" ? null : pjStale(projects.linear);
   const itemHtml = (it) => {
@@ -1044,7 +1044,7 @@ function renderProject(el, key) {
   el.querySelectorAll("[data-wait]").forEach((b) => (b.onclick = () => { setView("waiting"); selected = "w:" + b.dataset.wait; renderList(); renderDetail(); }));
 }
 
-/* ---------- attachments (Tell Chloe and chat) ---------- */
+/* ---------- attachments (Tell the agent and chat) ---------- */
 const ATTACH_MAX = 10e6, ATTACH_COUNT = 6;
 const ATTACH_ACCEPT = "image/*,.pdf,.txt,.md,.csv,.json,.log,.xlsx,.xls,.docx,.pptx";
 const IMG_EXT = /\.(png|jpe?g|gif|webp)$/i;
@@ -1095,7 +1095,7 @@ function wireAttach(id, box, msgEl) {
   };
 }
 
-/* ---------- chat component: the message log and box used by the main chat and by Tell Chloe ---------- */
+/* ---------- chat component: the message log and box used by the main chat and by Tell the agent ---------- */
 const chatDrafts = {}; // unsent text per conversation
 /* Puts a conversation in el. send(text, files) posts it and returns a status line ("" when there is nothing to say). */
 function mountChat(el, { id, draftKey, placeholder, empty, send }) {
@@ -1140,7 +1140,7 @@ function mountChat(el, { id, draftKey, placeholder, empty, send }) {
   };
 }
 
-/* ---------- Tell Chloe panel ---------- */
+/* ---------- Tell the agent panel ---------- */
 let sideChat = null;
 /* What the panel is about: a card, or a waiting item whose notes travel on its card. */
 function sideSubject() {
@@ -1155,7 +1155,7 @@ function sideSubject() {
   const c = cards.find((x) => x.id === selected);
   return c ? { key: c.id, card: c, cid: c.id, placeholder: "A correction, a question, or what to change on this card", frame: (t) => t } : null;
 }
-/* The user's notes come from the card's log, Chloe's replies from the card's thread field. */
+/* The user's notes come from the card's log, the agent's replies from the card's thread field. */
 function sideMessages(card) {
   const user = ((card && card.log) || []).filter((l) => l.what.startsWith("User: ")).map((l) => {
     const [text, paths] = l.what.slice(6).split("Attachments (open each with the Read tool):");
@@ -1180,7 +1180,7 @@ function renderSide() {
     sideToggle(false);
     side.dataset.key = s.key;
     side.innerHTML = `
-      <div class="side-head"><h2>Tell Chloe</h2><button class="btn ghost icon-btn side-close" id="side-close" aria-label="Close">&times;</button></div>
+      <div class="side-head"><h2>Tell the agent</h2><button class="btn ghost icon-btn side-close" id="side-close" aria-label="Close">&times;</button></div>
       <div class="side-chat" id="side-chat"></div>`;
     document.getElementById("side-close").onclick = () => sideToggle(false);
     const mount = document.getElementById("side-chat");
@@ -1189,10 +1189,10 @@ function renderSide() {
       send: async (text, files) => {
         const r = await api(`/api/cards/${encodeURIComponent(s.cid)}/reply`, { text: s.frame(text), files });
         await refresh();
-        return r.delivered ? "" : "Saved. Chloe gets it on the next watcher run.";
+        return r.delivered ? "" : "Saved. The agent gets it on the next watcher run.";
       },
     }) : null;
-    if (!sideChat) mount.innerHTML = '<div class="chat-empty">This item has no related card, so a note cannot reach Chloe from here yet. Use the chat, and she will link a card.</div>';
+    if (!sideChat) mount.innerHTML = '<div class="chat-empty">This item has no related card, so a note cannot reach the agent from here yet. Use the chat, and the agent will link a card.</div>';
   }
   if (sideChat) sideChat.update(sideMessages(s.card), workingHtml(s.cid));
 }
@@ -1203,7 +1203,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document
 function renderWaiting(el, i) {
   const ws = (attack && attack.waiting) || [];
   const w = ws[i];
-  if (!w) { el.innerHTML = '<div class="placeholder">That item is gone. Chloe may have closed it.</div>'; return; }
+  if (!w) { el.innerHTML = '<div class="placeholder">That item is gone. The agent may have closed it.</div>'; return; }
   const d = w.since ? daysSince(w.since) : null;
   const late = waitLate(w);
   const rel = w.card && cards.find((c) => c.id === w.card);
@@ -1212,10 +1212,10 @@ function renderWaiting(el, i) {
     <article class="card">
       <h2 class="d-title">${esc(w.what)}</h2>
       <div class="d-meta"><span class="chip ${late ? "orange" : ""}">Waiting on ${esc(w.person)}</span>${d === null ? "" : `<span>${d === 0 ? "since today" : "for " + d + (d === 1 ? " day" : " days") + " (since " + new Date(w.since).toLocaleDateString([], { month: "short", day: "numeric" }) + ")"}</span>`}${w.expect ? `<span>${late ? "Overdue, was due" : "Due"} ${esc(when(w.expect))}</span>` : ""}${w.url ? `<a href="${esc(w.url)}" target="_blank" rel="noopener">Open source</a>` : ""}</div>
-      <div class="section"><h3>Context</h3><div class="md">${w.context ? md(w.context) : "Chloe has not added context for this one yet. Ask on any related card, or in the chief pane."}</div></div>
+      <div class="section"><h3>Context</h3><div class="md">${w.context ? md(w.context) : "The agent has not added context for this one yet. Ask on any related card, or in the chief pane."}</div></div>
       ${rel ? `<div class="section"><h3>Related card</h3><div class="actions" style="margin-top:4px"><button class="btn" id="goto-card">${esc(rel.title)}</button></div></div>` : ""}
       ${others.length ? `<div class="section"><h3>Also waiting on ${esc(w.person)}</h3><div class="actions" style="margin-top:4px">${others.map(([x, j]) => `<button class="btn ghost" data-wait="${j}">${esc(x.what)}</button>`).join("")}</div></div>` : ""}
-    <div class="decide side-open"><div class="actions"><button class="btn" data-side-open>Tell Chloe</button></div></div>
+    <div class="decide side-open"><div class="actions"><button class="btn" data-side-open>Tell the agent</button></div></div>
     </article>`;
   if (rel) document.getElementById("goto-card").onclick = () => { setView(viewOf(rel)); selected = rel.id; renderList(); renderDetail(); };
   wireSideOpen(el);
@@ -1349,21 +1349,21 @@ document.getElementById("sp-q").addEventListener("keydown", (e) => {
 document.getElementById("sp").addEventListener("mousedown", (e) => { if (e.target.id === "sp") spClose(); });
 document.getElementById("search-top").onclick = spOpen;
 
-/* ---------- chat with Chloe ---------- */
+/* ---------- chat with the agent ---------- */
 let mainChat = null, chatWaiting = false;
 function renderChat(el) {
   if (document.getElementById("chat-root")) { loadChat(); return; }
-  el.innerHTML = `<section class="card" id="chat-root" aria-label="Chat with Chloe">
-      <h2 style="font-size:15px;margin-bottom:10px">Chat with Chloe</h2>
+  el.innerHTML = `<section class="card" id="chat-root" aria-label="Chat with the agent">
+      <h2 style="font-size:15px;margin-bottom:10px">Chat with the agent</h2>
       <div id="chat-mount"></div>
     </section>`;
   mainChat = mountChat(document.getElementById("chat-mount"), {
-    id: "chat", draftKey: "chat", placeholder: "Ask Chloe anything. Paste a screenshot if it helps.", empty: "No messages yet. Say hi.",
+    id: "chat", draftKey: "chat", placeholder: "Ask the agent anything. Paste a screenshot if it helps.", empty: "No messages yet. Say hi.",
     send: async (text, files) => {
       const r = await api("/api/chat", { text, files });
       chatWaiting = true;
       await loadChat();
-      return r.delivered ? "" : "Saved. Chloe's chat window is not running, so she sees it when it starts.";
+      return r.delivered ? "" : "Saved. The agent's chat window is not running, so your message waits until it starts.";
     },
   });
   mainChat.fail("Loading…");
@@ -1390,7 +1390,7 @@ async function loadChat() {
 }
 setInterval(() => { if (selected === "chat" && !document.hidden) loadChat(); }, 4000);
 
-/* Unread badge: Chloe's replies you have not seen in the Chat view. */
+/* Unread badge: the agent's replies you have not seen in the Chat view. */
 let chatUnread = 0;
 const chatSeenKey = "board-chat-seen";
 function chatMarkSeen(msgs) {
@@ -1403,7 +1403,7 @@ function chatSetUnread(n) {
   chatUnread = n;
   const b = document.getElementById("chat-badge");
   b.hidden = !n; b.textContent = n > 9 ? "9+" : String(n);
-  document.getElementById("chat-top").setAttribute("aria-label", n ? `Chat with Chloe, ${n} new` : "Chat with Chloe");
+  document.getElementById("chat-top").setAttribute("aria-label", n ? `Chat with the agent, ${n} new` : "Chat with the agent");
   if (changed) renderList();
 }
 async function chatCheckUnread() {
@@ -1492,10 +1492,10 @@ function renderDetail() {
     : c.choice ? `<div class="section"><h3>Your call</h3><div class="md">You chose <strong>${esc(c.choice)}</strong>.</div></div>` : "";
   const opts = snoozeTimes().map(([l, t]) => `<option value="${t.toISOString()}">${l}</option>`).join("");
   const controls = closed
-    ? `<div class="actions"><button class="btn" id="reopen">Reopen</button><button class="btn side-open" data-side-open>Tell Chloe</button></div>`
+    ? `<div class="actions"><button class="btn" id="reopen">Reopen</button><button class="btn side-open" data-side-open>Tell the agent</button></div>`
     : `<div class="actions">
         <button class="btn" id="done" title="I handled this myself. Closes the card and tells the chief.">Done</button>
-        <button class="btn side-open" data-side-open>Tell Chloe</button>
+        <button class="btn side-open" data-side-open>Tell the agent</button>
         <button class="btn ghost" id="dismiss" title="Not worth doing. Closes the card and tells the chief.">Dismiss</button>
         <span class="snooze-row"><select id="snooze-pick" aria-label="Snooze until"><option value="">Snooze…</option>${opts}<option value="custom">Pick a time</option></select>
         <input type="datetime-local" id="snooze-custom" hidden><button class="btn ghost" id="snooze-go" hidden>Snooze</button></span>

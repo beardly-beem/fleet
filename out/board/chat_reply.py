@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Chloe's answer in the board chat (the user, 2026-12-01).
+"""The agent's answer in the board chat (the user, 2026-12-01).
 
 Usage: python3 ~/fleet/out/board/chat_reply.py "<reply text, Markdown ok>"
    or: python3 ~/fleet/out/board/chat_reply.py --file <path to a text file>
