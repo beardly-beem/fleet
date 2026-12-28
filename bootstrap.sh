@@ -374,7 +374,7 @@ step_mac_app() {
   say "Mac app"
   if [[ -d "$FLEET_MAC_DIR" ]]; then
     run "$FLEET_MAC_DIR/scripts/bundle.sh"
-    manual "Pin the app's approval key: $HOME/Applications/Chloe.app/Contents/MacOS/FleetApp --approval-key, paste the value into board_approval_key in config.guard.json, then bin/fleet restart board."
+    manual "Pin the app's approval key: $HOME/Applications/Fleet.app/Contents/MacOS/Fleet --approval-key, paste the value into board_approval_key in config.guard.json, then bin/fleet restart board."
   else
     note "fleet-mac is not cloned yet, skipped"
   fi

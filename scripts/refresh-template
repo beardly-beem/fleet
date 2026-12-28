@@ -18,7 +18,11 @@ Mirror and new text files pass through neutralize() on the way in, so the owner'
 reaches the template: "Name's" becomes "the user's", "Name" becomes "the user", and identifier
 parts such as nameScrolling become userScrolling. The owner's name comes from the template repo's
 local git config (git config fleet.ownerName "First Last"), or FLEET_OWNER_NAME, never from a file
-in the repo. The leak scan then flags any spelling of it that is left. Self-check: --self-test.
+in the repo. The leak scan then flags any spelling of it that is left.
+
+The live agent is named Chloe, and so is the live Mac app. The template's app is Fleet. In its Swift
+code, string literals use the name picked at setup (AgentName in fleet-mac) and comments say "the
+agent". Identifiers stay. Self-check: --self-test.
 """
 import argparse
 import datetime
@@ -88,16 +92,132 @@ def neutral_rules(full_name):
     ]
 
 
+# Where the live wording means the app and not the agent, in any text file. "Tell Chloe" and the like
+# stay for name_agent. Identifiers, the bundle id and file names such as chloe-512.png never match.
+APP_RULES = [(re.compile(rx), repl) for rx, repl in [
+    (r"\bChloe\.app\b", "Fleet.app"),
+    (r"\bMacOS/Chloe\b", "MacOS/Fleet"),
+    (r'(?m)^name="Chloe"$', 'name="Fleet"'),
+    (r'(submenu\(|arguments: \[|bundleIdentifier \?\? )"Chloe"', r'\1"Fleet"'),
+    (r"\b(Quit|About|Hide|One|real|activating|making|keeps|copy of) Chloe\b", r"\1 Fleet"),
+    (r"\b(Starts?) Chloe at login\b", r"\1 Fleet at login"),
+    (r"\bChloe (?=Settings\b|Check\b|(?:platform )?trial\b|main thread\b|is already running\b|is trying to\b"
+     r"|active: |is (?:not )?the active app\b|closes this window\b|--|\\\(Date\(\))", "Fleet "),
+    (r"\bChloe's (?=(?:own )?menus\b|menu bar item\b|app icon\b|three (?:notification )?chimes\b)", "Fleet's "),
+    (r"\bbefore Chloe sees it\b", "before Fleet sees it"),
+    (r"\bDone, Tell Chloe, Dismiss and Snooze on an open card, Reopen and Tell Chloe\b",
+     "Done, Tell, Dismiss and Snooze on an open card, Reopen and Tell"),
+    (r"\btwo Ask Chloe panels\b", "two quick command panels"),
+    (r"\bApp icon: Chloe's picture\b", "App icon: the agent's picture"),
+    (r"\bOpen the chat in Chloe\b", "Open the chat in Fleet"),
+    (r"\bMenu bar item with Chloe and a count\b", "Menu bar item with a picture and a count"),
+]]
+
+# Up to the next comment, string or parenthesis of Swift code.
+SWIFT_PLAIN = re.compile(r'[^"#/()]+')
+SWIFT_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
+SWIFT_QUOTE = re.compile(r'(#*)("""|")')
+AGENT_WORD = re.compile(r"\bChloe\b|\b[Ss]he\b|\bher(?= \w)")
+COMMENT_WORD = re.compile(r"\b(?:Tell Chloe(?: panel)?|Chloe|[Ss]he|her)\b")
+TAKES_NO_ARTICLE = re.compile(r"(?:\b(?:[Tt]he|[Aa]n?|its|her|no|open|whole)|'s) $")
+
+
+def agent_text(text, hashes, start):
+    """One stretch of a string literal, with the agent's name for "Chloe" and "she", and "the" for "her"."""
+    if not re.search(r"\bChloe\b", text):
+        return text
+
+    def repl(m):
+        if m.group() == "her":
+            return "the"
+        line = text.rfind("\n", 0, m.start()) + 1
+        before = text[line:m.start()]
+        opens = before.endswith(" / ") or (SENTENCE_START.search(before) and (start or line or before))
+        return f"\\{hashes}(AgentName.{'current' if opens else 'midSentence'})"
+    return AGENT_WORD.sub(repl, text)
+
+
+def agent_comment(comment, before):
+    """One Swift comment with "the agent" for "Chloe" and "she", and "the Tell panel" for "Tell Chloe".
+    `before` is the code up to it: a line under another comment line goes on with that line's sentence."""
+    line, _, indent = before.rpartition("\n")
+    above = line.rpartition("\n")[2].strip()
+
+    def repl(m):
+        lead = comment[:m.start()]
+        if not lead.strip("/ ") and not indent.strip() and above.startswith("//"):
+            lead = above + " "
+        if m.group() == "her" and re.match(r" \w|$", comment[m.end():]):
+            return "its"
+        if m.group().startswith("Tell"):
+            if TAKES_NO_ARTICLE.search(lead):
+                return "Tell panel"
+            words = "the Tell panel"
+        else:
+            words = "the agent"
+        return words[0].upper() + words[1:] if SENTENCE_START.search(lead) else words
+    return COMMENT_WORD.sub(repl, comment)
+
+
+def name_agent(code, i=0, nested=False):
+    """Swift code from i on, with "Chloe" in its string literals replaced by the name picked at setup.
+    A nested call reads one interpolation and stops after its closing parenthesis. Returns (code, end)."""
+    out, depth = [], 0
+    while i < len(code):
+        m = SWIFT_PLAIN.match(code, i)
+        if m:
+            out.append(m.group())
+            i = m.end()
+            continue
+        m = SWIFT_COMMENT.match(code, i)
+        if m:
+            out.append(agent_comment(m.group(), code[:i]))
+            i = m.end()
+            continue
+        m = SWIFT_QUOTE.match(code, i)
+        if not m:
+            depth += {"(": 1, ")": -1}.get(code[i], 0)
+            out.append(code[i])
+            i += 1
+            if nested and depth < 0:
+                break
+            continue
+        hashes, close = m.group(1), m.group(2) + m.group(1)
+        if code.startswith('"Chloe"', i):
+            out.append("AgentName.current")
+            i += len('"Chloe"')
+            continue
+        out.append(m.group())
+        i = at = m.end()
+        first = True
+        while not code.startswith(close, i):
+            if not code.startswith("\\" + hashes, i):
+                i += 1
+            elif code.startswith("(", i + 1 + len(hashes)):
+                out.append(agent_text(code[at:i], hashes, first) + "\\" + hashes + "(")
+                inner, i = name_agent(code, i + 2 + len(hashes), nested=True)
+                out.append(inner)
+                at, first = i, False
+            else:
+                i += 2 + len(hashes)
+        out.append(agent_text(code[at:i], hashes, first) + close)
+        i += len(close)
+    return "".join(out), i
+
+
 def neutralize(path, data, rules):
-    """The text of a template file with the owner's name taken out. Binary files are returned as they are."""
+    """The text of a template file with the owner's, the agent's and the app's live names taken out.
+    Binary files are returned as they are."""
     if Path(path).suffix.lower() in BINARY_SUFFIXES or b"\0" in data[:8000]:
         return data
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return data
-    for rx, repl in rules:
+    for rx, repl in rules + APP_RULES:
         text = rx.sub(repl, text)
+    if path.endswith(".swift"):
+        text = name_agent(text)[0]
     return text.encode("utf-8")
 
 
@@ -317,15 +437,39 @@ SELF_TEST = [  # (line with the sample owner "Robin Vale", the neutral line)
     ("robinia, Robinson and ROBINS stay", "robinia, Robinson and ROBINS stay"),
 ]
 
+SWIFT_SELF_TEST = [  # the same for a line of Swift
+    ('Button("Tell Chloe") { model.tellChloe() }', 'Button("Tell \\(AgentName.midSentence)") { model.tellChloe() }'),
+    ('.label(n == 0 ? "Chloe" : "Chloe, \\(n) new")', '.label(n == 0 ? AgentName.current : "\\(AgentName.current), \\(n) new")'),
+    ('"Saved. Chloe\'s window is shut, so she sees it later."',
+     '"Saved. \\(AgentName.current)\'s window is shut, so \\(AgentName.midSentence) sees it later."'),
+    ('"Stop Chloe\'s turn in her chat window"', '"Stop \\(AgentName.midSentence)\'s turn in the chat window"'),
+    ('"\\(n) new from Chloe \\(on ? "for Chloe" : ")")"',
+     '"\\(n) new from \\(AgentName.midSentence) \\(on ? "for \\(AgentName.midSentence)" : ")")"'),
+    ('#"{"a": "Chloe in chat"}"#', '#"{"a": "\\#(AgentName.current) in chat"}"#'),
+    ('item("Quit Chloe"), submenu("Chloe", [])', 'item("Quit Fleet"), submenu("Fleet", [])'),
+    ('"\\(key) is in Chloe\'s own menus."', '"\\(key) is in Fleet\'s own menus."'),
+    ('Key("ChloeCitation"), "chloe://chat" // tellChloe', 'Key("ChloeCitation"), "chloe://chat" // tellChloe'),
+    ('Bundle.main.bundleIdentifier ?? "Chloe"', 'Bundle.main.bundleIdentifier ?? "Fleet"'),
+    ("/// Chloe's dots and her reply. A note she has not read waits for her.",
+     "/// The agent's dots and its reply. A note the agent has not read waits for the agent."),
+    ("/// Opens the box to\n/// Chloe, or her\n/// chat.\n/// Chloe has it.",
+     "/// Opens the box to\n/// the agent, or its\n/// chat.\n/// The agent has it."),
+    ("/// Tell Chloe's edge, a Tell Chloe note, an open Tell Chloe panel and her\n/// Tell Chloe log.",
+     "/// The Tell panel's edge, a Tell panel note, an open Tell panel and its\n/// Tell panel log."),
+    ("/// One Chloe at a time, and Chloe is the active app.", "/// One Fleet at a time, and Fleet is the active app."),
+    ('open "$HOME/Applications/Chloe.app/Contents/MacOS/Chloe"', 'open "$HOME/Applications/Fleet.app/Contents/MacOS/Fleet"'),
+]
+
 
 def self_test():
     rules, bad = neutral_rules("Robin Vale"), 0
-    for line, want in SELF_TEST:
-        got = neutralize("x.md", line.encode(), rules).decode()
+    cases = [("x.md", *c) for c in SELF_TEST] + [("x.swift", *c) for c in SWIFT_SELF_TEST]
+    for path, line, want in cases:
+        got = neutralize(path, line.encode(), rules).decode()
         if got != want:
             bad += 1
             print(f"self-test: {line!r} -> {got!r}, want {want!r}")
-    print(f"self-test: {len(SELF_TEST) - bad} of {len(SELF_TEST)} lines pass")
+    print(f"self-test: {len(cases) - bad} of {len(cases)} lines pass")
     return 1 if bad else 0
 
 
