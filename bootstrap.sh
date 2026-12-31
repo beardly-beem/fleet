@@ -444,7 +444,10 @@ step_launchd() {
     note "config is not ready, skipped"
     return
   fi
-  if grep -q "YOUR_SLACK_USER_ID\|you@example.com" "$FLEET/config.json" "$FLEET/config.guard.json"; then
+  if grep -q "YOUR_SLACK_USER_ID" "$FLEET/config.guard.json"; then
+    manual "Optional: add your Slack user id with $FLEET/bootstrap.sh --onboard. Until then the watcher cannot search for posts that tag you."
+  fi
+  if grep -q "you@example.com" "$FLEET/config.json" "$FLEET/config.guard.json"; then
     note "config still holds example values, so jobs are not loaded yet"
     manual "After the config is filled in: cd $FLEET && bin/install-launchd"
     return
@@ -459,12 +462,15 @@ step_launchd() {
 
 checklist() {
   say "Manual steps left"
-  local i=1 t crm
+  local i=1 t crm default_crm="mcp__claude_ai_CRM__"
   crm="$(config_value crm_connector.tool_prefix)"
+  if [[ -n "$crm" && "$crm" != "$default_crm" ]]; then
+    manual "Point the accounts and prep agents at your CRM connector: cd $FLEET && sed -i '' 's/$default_crm/$crm/g' .claude/agents/accounts.md .claude/agents/prep.md"
+  fi
   for t in ${TODO[@]+"${TODO[@]}"}; do printf '%2d. %s\n' "$i" "$t"; i=$((i + 1)); done
   cat <<EOF
 $(printf '%2d.' "$i") Sign in to Claude Code: claude, then /login. Headless connector calls need this too.
-$(printf '%2d.' $((i + 1))) Connect the claude.ai connectors on your account: Slack, Superhuman, Linear, your CRM (config crm_connector), Granola, Fullstory. If the CRM connector's tools start with something other than mcp__claude_ai_CRM__ (config crm_connector.tool_prefix, now ${crm:-unset}), point the accounts and prep agents at them: cd $FLEET && sed -i '' 's/mcp__claude_ai_CRM__/${crm}/g' .claude/agents/accounts.md .claude/agents/prep.md
+$(printf '%2d.' $((i + 1))) Connect the claude.ai connectors on your account: Slack, Superhuman, Linear, your CRM (config crm_connector), Granola, Fullstory.
 $(printf '%2d.' $((i + 2))) Tailscale (optional phone access): install and sign in, then set board_extra_hosts, board_remote_bind and board_remote_clients in config.guard.json. Never use funnel.
 $(printf '%2d.' $((i + 3))) Rex: start the fleet with cd $FLEET && bin/fleet up. It opens session "fleet" with windows "chief" (chat) and "chief-events" (events). Never rename them. Accept the folder trust and Remote Control prompts in each.
 $(printf '%2d.' $((i + 4))) Board: open http://127.0.0.1:4317. The board writes a new token to state/board-token on each start, and the Mac app reads it there. If an action says forbidden, reload the page.
