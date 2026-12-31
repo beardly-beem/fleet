@@ -195,7 +195,7 @@ def new_record(issue: dict, repo: str | None = None, lane: str | None = None) ->
         "repo": repo,
         "lane": lane,
         "state": "proposed",
-        "branch": f"kade/{issue['identifier'].lower()}-{slugify(issue['title'])}",
+        "branch": f"user/{issue['identifier'].lower()}-{slugify(issue['title'])}",
         "worktree": None,
         "pr": None,
         "plan": None,
@@ -236,7 +236,7 @@ def section(markdown: str, heading: str) -> str:
 # ---------- fleet clones ----------
 #
 # The fleet keeps its own clones in ~/fleet/repos/<name>, outside ~/Documents, so the
-# watcher under launchd can run git on them directly. Kade's own clones are never used.
+# watcher under launchd can run git on them directly. The user's own clones are never used.
 
 
 def repo_path(name: str) -> Path:
@@ -426,7 +426,7 @@ def approve(tid: str) -> dict:
         raise ValueError(f"{tid} needs a repo and lane first (bin/tasks assign)")
     if not repo_config(task["repo"]).get("remote"):
         raise ValueError(f"repo {task['repo']} has no remote in config.json")
-    return move(tid, "approved", "kade", "plan approved", plan=str(plan_path(tid)))
+    return move(tid, "approved", "user", "plan approved", plan=str(plan_path(tid)))
 
 
 def send_back(tid: str, note: str) -> dict:
@@ -437,13 +437,13 @@ def send_back(tid: str, note: str) -> dict:
         raise ValueError(f"{tid} is {task['state']}; only needs_review, pr_open or stalled tasks can be sent back")
     if not task.get("worktree") or task.get("cleaned"):
         raise ValueError(f"{tid} has no worktree")
-    task = move(tid, "running", "kade", f"sent back: {note}")
-    launch_implementer(task, f"[sent back by Kade] {note} Fix it in this worktree, commit, update {result_path(tid)} and run {TASKS_BIN} ready {tid}.")
+    task = move(tid, "running", "user", f"sent back: {note}")
+    launch_implementer(task, f"[sent back by the user] {note} Fix it in this worktree, commit, update {result_path(tid)} and run {TASKS_BIN} ready {tid}.")
     return task
 
 
 def cancel(tid: str, note: str = "") -> dict:
-    task = move(tid, "cancelled", "kade", note or "cancelled")
+    task = move(tid, "cancelled", "user", note or "cancelled")
     stop_implementer(task)
     return task
 
@@ -469,7 +469,7 @@ def pr_body(task: dict) -> str:
     return "\n".join(parts).strip() + "\n"
 
 
-# Kade, 2026-12-03: nothing internal to the fleet reaches a PR.
+# The user, 2026-12-03: nothing internal to the fleet reaches a PR.
 FLEET_INTERNALS = re.compile(
     r"\bout/(?:plans|cards|cards-held|briefs|patches|tmp|board|handoff|reviews|usage|slack|pr-bodies)\b"
     r"|\b(?:tk|ev|pr)_[0-9a-f]{6}\b"
@@ -477,7 +477,7 @@ FLEET_INTERNALS = re.compile(
     r"|/Users/[A-Za-z0-9._-]+/|~/fleet\b"
     r"|\bChloe\b"
     r"|\blane-(?:graph|sync|tools|platform|surfaces)\b"
-    r"|\b(?:Apply patch|Tell Chloe|board card|chief of staff|chief-of-staff)\b"
+    r"|\b(?:Apply patch|Tell the agent|board card|chief of staff|chief-of-staff)\b"
     r"|\bthe fleet\b|\bfleet (?:task|card|session|board|lane|plan)s?\b"
     r"|\b(?:memory/rules|docs/implementer|docs/card-check)\.md\b"
 )
@@ -506,7 +506,7 @@ def fleet_internal_problems(wt: str, base: str) -> list[str]:
 
 
 def gate_problems(body: str) -> list[str]:
-    """Kade's PR gates: bare headings, and every deferral bullet names an issue."""
+    """The user's PR gates: bare headings, and every deferral bullet names an issue."""
     problems = []
     for line in body.splitlines():
         if re.match(r"^#{1,6} ", line):
@@ -544,18 +544,18 @@ def push(tid: str, dry_run: bool = False) -> dict:
     if r.returncode != 0:
         raise RuntimeError(f"gh pr create failed: {r.stderr.strip()[-400:]}")
     url = r.stdout.strip().splitlines()[-1]
-    # Kade, 2026-12-02: ask Greptile on the same click.
+    # The user, 2026-12-02: ask Greptile on the same click.
     try:
         c = subprocess.run(["gh", "pr", "comment", url, "--body", "@greptileai review"],
                            capture_output=True, text=True, timeout=60)
         greptile = "Greptile asked to review" if c.returncode == 0 else f"Greptile comment failed: {(c.stderr or c.stdout).strip()[-200:]}"
     except (OSError, subprocess.TimeoutExpired) as err:
         greptile = f"Greptile comment failed: {err}"
-    return move(tid, "pr_open", "kade", f"draft PR {url} ({greptile})", pr=url, pr_changed_at=fl.now(), diffstat=stats.strip()[-2000:])
+    return move(tid, "pr_open", "user", f"draft PR {url} ({greptile})", pr=url, pr_changed_at=fl.now(), diffstat=stats.strip()[-2000:])
 
 
 def push_onto(tid: str, branch: str, lease: str, pr: str = "") -> dict:
-    """Force-push a finished task onto Kade's existing PR branch, only if that branch is still at lease."""
+    """Force-push a finished task onto the user's existing PR branch, only if that branch is still at lease."""
     task = get(tid)
     if task["state"] != "needs_review":
         raise ValueError(f"{tid} is {task['state']}, not needs_review")
@@ -577,7 +577,7 @@ def push_onto(tid: str, branch: str, lease: str, pr: str = "") -> dict:
     stats = git("diff", "--stat", f"origin/{branch}...HEAD", cwd=wt)
     git("push", f"--force-with-lease={branch}:{lease}", "origin", f"HEAD:{branch}", cwd=wt, timeout=300)
     extra = {"pr": pr} if pr else {}
-    return move(tid, "pr_open", "kade", f"force-pushed onto {branch}", pr_changed_at=fl.now(), diffstat=stats.strip()[-2000:], **extra)
+    return move(tid, "pr_open", "user", f"force-pushed onto {branch}", pr_changed_at=fl.now(), diffstat=stats.strip()[-2000:], **extra)
 
 
 def pre_push_check(task: dict, base: str) -> str:

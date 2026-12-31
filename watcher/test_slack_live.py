@@ -13,8 +13,8 @@ import fleetlib as fl  # noqa: E402
 import slack_live as sl  # noqa: E402
 import watch  # noqa: E402
 
-KADE, CHLOE, BOB, TEAM = "U0KADE", "U0CHLOE", "U0BOB", "C0TEAM"
-CFG = {"slack": {"user_id": KADE, "chloe_user_id": CHLOE, "workspace_url": "https://example.slack.com",
+USER, CHLOE, BOB, TEAM = "U0USER", "U0CHLOE", "U0BOB", "C0TEAM"
+CFG = {"slack": {"user_id": USER, "chloe_user_id": CHLOE, "workspace_url": "https://example.slack.com",
                  "bot_post_channels": {TEAM: "#team"}, "ignore_user_ids": []}}
 
 
@@ -71,7 +71,7 @@ class SlackLiveTest(unittest.TestCase):
     def test_message_the_poll_recorded_is_not_added(self):
         watch.record([{"source": "slack", "kind": "mention", "title": "from the poll",
                        "key": f"slack|{TEAM}|1796320000.000400"}])
-        tag = envelope(f"<@{KADE}> can you look?", "1796320000.000400")
+        tag = envelope(f"<@{USER}> can you look?", "1796320000.000400")
         self.assertEqual(sl.to_item(tag, CFG)["key"], f"slack|{TEAM}|1796320000.000400")
         self.feed(tag)
         self.assertEqual(len(fl.open_events()), 1)

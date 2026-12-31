@@ -1,6 +1,6 @@
 # Weekday usage digest (8:15am weekdays, not on OOO days)
 
-Goal: the digest Dani used to send, on the standing private artifact, reaching Kade only as one board card. [D-016, D-105]
+Goal: the digest Dani used to send, on the standing private artifact, reaching the user only as one board card. [D-016, D-105]
 
 Hand the build to a general-purpose subagent. Brief it from `out/briefs/skills/weekday-usage-digest.md`, `out/briefs/dani-routines-handoff.md`, and these limits: scripts in `out/usage/`, BigQuery only through `out/usage/run.sh` or the allowed `bq` command, never load `.pkl` files, headless Chrome screenshot in place of render_check, output in `out/usage/weekday-usage-digest-<date>/` and `out/usage/digest-html-<date>/`. Window: prior weekday 8:15 AM to today 8:15 AM MT (Monday covers Fri 8:15 AM to Mon 8:15 AM), compared with the same window 7 days earlier. Reuse earlier day folders for FullStory days already pulled.
 

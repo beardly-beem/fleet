@@ -1,10 +1,10 @@
 display_information:
-  name: Chloe
-  description: Chloe, Kade Beem's chief of staff agent. Posts only in channels Kade approves.
+  name: Chief of Staff  # use the name you gave your agent
+  description: The user's chief of staff agent. Posts only in channels the user approves.
   background_color: "#0e1420"
 features:
   bot_user:
-    display_name: chloe
+    display_name: chief-of-staff
     always_online: false
 oauth_config:
   scopes:

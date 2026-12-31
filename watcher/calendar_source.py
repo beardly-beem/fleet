@@ -18,7 +18,7 @@ import fleetlib as fl
 from connector import run_calls
 
 LIST = "mcp__claude_ai_Google_Calendar__list_events"
-# A normal event counts as out of office when its title says so, for example "Kade OOO".
+# A normal event counts as out of office when its title says so, for example "The user OOO".
 OOO_TITLE = re.compile(
     r"\bOOO\b|\bout of (the )?office\b|\bPTO\b|\bvacation\b|\bholiday\b|\(observed\)"
     r"|\bThanksgiving\b|\bChristmas\b|\bNew Year'?s\b|\bMemorial Day\b|\bLabor Day\b"
@@ -192,7 +192,7 @@ def ooo_blocks() -> list[tuple[datetime, datetime, str]]:
 
 
 def ooo_now(at: datetime | None = None) -> bool:
-    """True while Kade is out: an out-of-office block covers this moment, or today is a day off
+    """True while the user is out: an out-of-office block covers this moment, or today is a day off
     (an out-of-office block of DAY_OFF_HOURS or more touches today, such as a holiday)."""
     now = at or datetime.now(timezone.utc)
     today = now.astimezone().date()

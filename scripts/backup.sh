@@ -7,7 +7,7 @@
 #
 # config.json "backup": {"recipient": "age1...", "destination": "<folder>", "keep": 14}
 # The archive is streamed straight into age, so no plain copy ever touches disk.
-# Restore on the new Mac with: ./bootstrap.sh --restore <archive>
+# Restore on the other Mac with: ./bootstrap.sh --restore <archive>
 # The destination must be storage approved for customer data. iCloud is refused.
 set -euo pipefail
 

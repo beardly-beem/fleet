@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Slack instant trigger (event-triggers plan, part 1, phase A). launchd keeps it running.
 
-Holds a Socket Mode connection with Chloe's Slack app (an outbound websocket, nothing opened to
+Holds a Socket Mode connection with the agent's Slack app (an outbound websocket, nothing opened to
 the internet) and acks every envelope. Each message becomes a watcher item with slack_source.py's
 kinds and keys, so the 15-minute poll and this listener never record one message twice:
-  - a DM to Chloe, or a tag of Chloe or Kade, is a direct ask (slack/dm, slack/mention). It is
+  - a DM to the agent, or a tag of the agent or the user, is a direct ask (slack/dm, slack/mention). It is
     recorded and wakes the events session right away, at most once a minute, outside out-of-office.
   - any other channel message is recorded as slack/channel and goes out with the next watcher batch.
 Outside wake hours nothing is recorded. The poll picks those messages up in the morning.
@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 
 import watch
 from github_live import last_wake_at, wake_due
-from slack_source import passes_filter, snippet
+from slack_source import AGENT_POST, passes_filter, snippet
 from watch import fl
 
 APP_TOKEN_REF = "op://Shared with Chloe/Chloe Keys/Slack app token"
@@ -49,16 +49,16 @@ def to_item(envelope: dict, cfg: dict) -> dict | None:
     if ev.get("type") not in ("message", "app_mention") or ev.get("subtype") not in KEEP_SUBTYPES:
         return None
     sc = cfg["slack"]
-    chloe, kade = sc.get("chloe_user_id", ""), sc["user_id"]
+    chloe, user = sc.get("chloe_user_id", ""), sc["user_id"]
     uid, cid, ts = ev.get("user") or ev.get("bot_id", ""), ev.get("channel", ""), ev.get("ts", "")
     text = " ".join(ev.get("text", "").split())
-    if not (cid and ts) or uid in {chloe, *sc.get("ignore_user_ids", [])} or text.startswith("Chloe here, Kade's agent"):
+    if not (cid and ts) or uid in {chloe, *sc.get("ignore_user_ids", [])} or AGENT_POST.match(text):
         return None
 
     where = "DM" if ev.get("channel_type") == "im" else sc.get("bot_post_channels", {}).get(cid, cid)
     if where == "DM":
         kind = "dm"
-    elif f"<@{chloe}>" in text or (uid != kade and f"<@{kade}>" in text):
+    elif f"<@{chloe}>" in text or (uid != user and f"<@{user}>" in text):
         kind = "mention"
     else:
         kind = "channel"

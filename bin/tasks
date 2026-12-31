@@ -11,7 +11,7 @@
   tasks start <id>                                          dispatcher only: approved -> running
   tasks repos-sync                                          clone missing fleet repos (blobless) and fetch the rest
 
-Board actions (Kade's click is the approval):
+Board actions (the user's click is the approval):
   tasks approve <id>                                        proposed -> approved
   tasks push <id> [--dry-run]                               push the branch, open a draft PR: needs_review -> pr_open
   tasks send-back <id> "<note>"                             needs_review, pr_open or stalled -> running, note goes to the implementer
@@ -140,7 +140,7 @@ def main(argv: list[str]) -> None:
             "url": t["url"], "key": f"tasks|plan_ready|{tid}|{fl.now()}",
             "detail": str(tk.plan_path(tid)),
         }])
-        print(f"{tid}: plan recorded, waiting for Kade's approval")
+        print(f"{tid}: plan recorded, waiting for the user's approval")
         return
 
     if cmd == "ready":

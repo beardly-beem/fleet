@@ -76,7 +76,7 @@ def record(items: list[dict]) -> list[dict]:
 
 
 def scheduled_event(cfg: dict, ws: dict, kind: str, title: str, key: str, detail: str = "") -> None:
-    """Record a scheduled job for the chief and wake it now, unless Kade is out of office."""
+    """Record a scheduled job for the chief and wake it now, unless the user is out of office."""
     if ooo_active():
         log(f"{kind} skipped: out of office")
         return
@@ -220,7 +220,7 @@ def poll_linear() -> list[dict]:
         raise RuntimeError(f"linear: {body['errors'][0].get('message')}")
     data = body["data"]
     items: list[dict] = []
-    # Weekly review 2026-12-07: "assigned" on issues Kade filed himself (12 of 15) and
+    # Weekly review 2026-12-07: "assigned" on issues the user filed (12 of 15) and
     # project update prompts (14 of 14) always closed as noise.
     me = data["viewer"]["id"]
     for iss in data["viewer"]["assignedIssues"]["nodes"]:
@@ -348,7 +348,7 @@ def signin_lost(ws: dict, name: str, err: Exception) -> dict | None:
         "kind": "source_failing",
         "title": (
             f"Headless Claude probably lost its sign-in: every connector call in {', '.join(sorted(recent))} "
-            "timed out. Ask Kade to run claude, then /login. Slack, mail and calendar events wait until then."
+            "timed out. Ask the user to run claude, then /login. Slack, mail and calendar events wait until then."
         ),
         "key": f"signin|{today}",
     }
@@ -425,7 +425,7 @@ def wake(cfg: dict, ws: dict, force: bool = False) -> None:
     if not force and not in_wake_hours(cfg):
         return
     if ooo_active():
-        return  # out of office: keep recording, deliver when Kade is back
+        return  # out of office: keep recording, deliver when the user is back
     open_evs = fl.open_events()
     new = [e for e in open_evs if not e["delivered_at"]]
     renag_after = timedelta(minutes=cfg["renag_minutes"])
@@ -470,7 +470,7 @@ def main() -> None:
     fl.STATE.mkdir(parents=True, exist_ok=True)
     lock = open(fl.STATE / "watcher.lock", "w")
     # A scheduled job (digest, sweep, usage...) waits for a running poll instead of being dropped.
-    # On 2026-12-03 the 8am digest hit a slow poll, exited, and Kade got no Quest log.
+    # On 2026-12-03 the 8am digest hit a slow poll, exited, and the user got no Quest log.
     scheduled = any((args.digest, args.sweep, args.weekly, args.usage, args.dashboard, args.nightly))
     deadline = time.time() + (15 * 60 if scheduled else 0)
     while True:
@@ -545,7 +545,7 @@ def main() -> None:
         return
 
     if args.dashboard:
-        # Monday 1.5x dashboard build. Runs even when Kade is out of office.
+        # Monday 1.5x dashboard build. Runs even when the user is out of office.
         label = datetime.now().strftime("%Y-%m-%d")
         added = fl.add_events([{
             "source": "schedule", "kind": "weekly_dashboard",

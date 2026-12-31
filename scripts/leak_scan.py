@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Scan files or git history for customer names and secret-like patterns.
 
-Two checks:
+Three checks:
   denylist  terms from a local file that is never committed
             (default ~/.config/fleet/denylist.txt, override with LEAKCHECK_DENYLIST)
+  owner     the template owner's name, from the repo's local git config fleet.ownerName
+            (or LEAKCHECK_OWNER_NAME), in --staged and --tree only, LICENSE excepted.
+            Unset in a personal fleet folder, so it checks only the template repos.
   patterns  generic shapes that should never be in this repo: emails outside
             placeholder domains, Slack ids, tokens, Zoom links and IP addresses
 
@@ -54,6 +57,20 @@ def load_denylist(path):
         else:
             rules.append((line, re.compile(r"(?<![A-Za-z0-9])" + re.escape(line) + r"(?![A-Za-z0-9])", re.I)))
     return rules
+
+
+def owner_rules(root):
+    """A rule for each spelling of the template owner's name the refresh would take out."""
+    name = os.environ.get("LEAKCHECK_OWNER_NAME") or subprocess.run(
+        ["git", "-C", str(root), "config", "--get", "fleet.ownerName"], capture_output=True, text=True).stdout.strip()
+    if not name:
+        return []
+    parts = name.split()
+    first = re.escape(parts[0])
+    spellings = [rf"{first}s?(?![a-z])", rf"(?<![A-Za-z]){first.lower()}s?(?![a-z])", rf"(?<![A-Z]){first.upper()}(?![A-Z])"]
+    if len(parts) > 1:
+        spellings.append(r"(?<![A-Za-z0-9])" + re.escape("".join(parts).lower()) + r"(?![A-Za-z0-9])")
+    return [("owner name (git config fleet.ownerName)", re.compile("|".join(spellings)))]
 
 
 def load_allow(root):
@@ -134,16 +151,16 @@ def main():
             print(f"leak-check: no denylist at {deny}. Copy denylist.example.txt there and fill in real names.", file=sys.stderr)
             return 2
         rules = load_denylist(deny)
+    owner = [] if args.history else owner_rules(root)
     allow = load_allow(root)
 
     items = staged_items(root) if args.staged else tree_items(root) if args.tree else history_items(root)
     report = []
     for name, blob in items:
-        if Path(name).suffix.lower() in SKIP_SUFFIXES or b"\0" in blob[:8000]:
-            scan_text(f"{name} (path)", name, rules, allow, report)
-            continue
-        scan_text(f"{name} (path)", name, rules, allow, report)
-        scan_text(name, blob.decode("utf-8", "replace"), rules, allow, report)
+        file_rules = rules if name == "LICENSE" else rules + owner
+        scan_text(f"{name} (path)", name, file_rules, allow, report)
+        if Path(name).suffix.lower() not in SKIP_SUFFIXES and b"\0" not in blob[:8000]:
+            scan_text(name, blob.decode("utf-8", "replace"), file_rules, allow, report)
 
     for line in report:
         print(line)

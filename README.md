@@ -4,7 +4,7 @@ An always-on chief of staff in Claude Code, running in [Rex](https://www.superlo
 
 This repo is the template: code, agents, skills and config examples. It holds no memory content, accounts, cards, state or customer data. Those stay on the Mac, and move between Macs only in the encrypted backup (`scripts/backup.sh`).
 
-## New Mac
+## First-time installation
 
 ```bash
 cd ~ && git clone https://github.com/beardly-beem/fleet.git fleet && cd ~/fleet && ./bootstrap.sh --dry-run
@@ -14,9 +14,11 @@ cd ~ && git clone https://github.com/beardly-beem/fleet.git fleet && cd ~/fleet 
 cd ~/fleet && ./bootstrap.sh
 ```
 
-`bootstrap.sh` installs the tools, builds the venvs, renders the launchd jobs, clones the Mac app and the work repos, installs skills and the leak gate, then prints the manual steps. To bring memory, accounts and state over from the old Mac, run `scripts/backup.sh` there and `./bootstrap.sh --restore <archive>` here.
+`bootstrap.sh` installs the tools, builds the venvs, renders the launchd jobs, clones the Mac app and the work repos, installs skills and the leak gate, then prints the manual steps. To move memory, accounts and state over from another Mac, run `scripts/backup.sh` there and `./bootstrap.sh --restore <archive>` here.
 
-The `accounts` and `prep` agents read calls, accounts and people from a CRM connector. Set `crm_connector` in `config.guard.json` (display name, tool prefix and the write tools the guard blocks). The agents list its tools as `mcp__claude_ai_CRM__*`, and the bootstrap checklist prints the one command that points them at another prefix.
+On the first run `bootstrap.sh` asks a few onboarding questions: your name, work email, time zone (default from the Mac), a name for your agent, your GitHub username, your Slack user id and the DM channel id for the agent's posts, your CRM connector's display name and tool prefix, and a video meeting link. Only name, email, time zone, agent name and the CRM answers are required. The answers go to `~/.config/fleet/onboarding.json` (mode 600) and from there into the onboarding blocks of `memory/facts.md` and `memory/persona.md`, and into `config.json` (`calendar.calendar_id`, `publish.prefix`) and `config.guard.json` (`mail`, `slack.user_id`, the DM in `slack.bot_post_channels`, `crm_connector`). Run `./bootstrap.sh --onboard` to change an answer. For a run with no prompts, pass `--answers <file>` (a JSON object with the keys in `bootstrap.sh`) or set `FLEET_ONBOARD_<KEY>`, for example `FLEET_ONBOARD_EMAIL=you@example.com`. After onboarding, `memory/facts.md` holds your email and ids, so the leak gate refuses a commit of it. Keep it local. The code and the Mac app still call the agent Chloe.
+
+The `accounts` and `prep` agents read calls, accounts and people from a CRM connector. Onboarding sets `crm_connector` in `config.guard.json` (display name and tool prefix). Add the connector's write tools to `crm_connector.blocked_tools` so the guard blocks them. The agents list its tools as `mcp__claude_ai_CRM__*`, and the bootstrap checklist prints the one command that points them at another prefix.
 
 ## Leak gate
 
@@ -40,12 +42,10 @@ Dispositions: `card`, `brief`, `promise`, `delegated`, `fyi`, `social`, `no_effe
 
 ## What this fleet owns
 
-This fleet owns Kade's triage and meeting prep. It took them over from the Grok Bot fleet on 2026-11-23:
+This fleet owns your triage and meeting prep:
 
-- **Morning triage** (was Chloe): the 8am digest is a ranked attack list (first, can wait, delegate) plus a #team standup draft.
-- **Meeting prep** (was Paulie): `prep` writes Paulie's 7-section brief for every meeting with outside attendees.
-
-The Grok Bot fleet keeps everything else (eng pod, PR reviews, project PMs, data, X scout).
+- **Morning triage:** the 8am digest is a ranked attack list (first, can wait, delegate) plus a #team standup draft.
+- **Meeting prep:** `prep` writes a 7-section brief for every meeting with outside attendees.
 
 ## Board
 
@@ -66,7 +66,7 @@ Open http://127.0.0.1:4317. The board runs from `board/server.py` under launchd 
 | `local.fleet.watch` | every 5 minutes | polls every source, wakes the chief, writes the heartbeat, fetches the repo clones every 30 minutes |
 | `local.fleet.digest-morning` | weekdays 8am | fresh chief session (waits up to 15 minutes if the chief is working) and the morning attack list |
 | `local.fleet.digest` | weekdays 12pm and 4pm | digests; the 4pm one ends with a cost line |
-| `local.fleet.sweep` | weekdays 5:30pm | commitment sweep (Kade's Slack and sent mail into the promise log) |
+| `local.fleet.sweep` | weekdays 5:30pm | commitment sweep (your Slack and sent mail into the promise log) |
 | `local.fleet.weekly` | Fridays 3pm | the chief reviews its own week and proposes up to 3 changes |
 | `local.fleet.board` | always | the board at http://127.0.0.1:4317 |
 
@@ -89,7 +89,7 @@ Clones of the repos in `config.json` `tasks.repos` live in `repos/<name>` (each 
 
 ## Setup
 
-`bootstrap.sh` covers these on a new Mac. By hand:
+`bootstrap.sh` covers these on a first-time installation. By hand:
 
 1. **Linear key for the watcher.** The watcher runs outside Claude, so it can't use the Linear connector. Store a Linear personal API key in the login keychain once:
 
@@ -145,7 +145,7 @@ Clones of the repos in `config.json` `tasks.repos` live in `repos/<name>` (each 
 
 ## Engineering tasks
 
-A Linear issue can become a task that a Claude agent implements in its own git worktree. Kade approves twice: the plan before any code, and the push before any PR. The full design is in `docs/spec-eng-and-projects.md`.
+A Linear issue can become a task that a Claude agent implements in its own git worktree. You approve twice: the plan before any code, and the push before any PR. The full design is in `docs/spec-eng-and-projects.md`.
 
 - **Ledger:** `state/tasks.jsonl`, append-only, through `bin/tasks`. States: proposed, approved, running, needs_review, pr_open, merged, done, plus cancelled and stalled. `bin/tasks` refuses any move outside the spec's state machine.
 - **Trigger:** add the `fleet:build` label to a Linear issue assigned to or created by you. The watcher makes a proposed task and an `eng/build_request` event. You can also run `bin/tasks new ENG-1234`.
@@ -217,10 +217,10 @@ Connectors only exist inside Claude, so `watcher/connector.py` runs one short he
 
 ## Email (Superhuman)
 
-`watcher/mail_source.py` searches Kade's mail through the Superhuman connector every 15 minutes in wake hours:
+`watcher/mail_source.py` searches your mail through the Superhuman connector every 15 minutes in wake hours:
 
 - **email:** unread inbox mail from a person outside your company domains (`mail.internal_domains`). Superhuman's "Other" split and automated senders (no-reply, notifications and so on) are skipped.
-- **email_reply:** a new message from anyone on a thread Kade has sent to.
+- **email_reply:** a new message from anyone on a thread you have sent to.
 - **Cost:** two searches, about $0.02 per poll, roughly $1 a day.
 - **First run** starts from now.
 

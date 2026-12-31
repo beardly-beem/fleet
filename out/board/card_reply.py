@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Chloe's answer in a card's Tell Chloe panel (Kade, 2026-12-02).
+"""The agent's answer in a card's Tell the agent panel (the user, 2026-12-02).
 
 Usage: python3 ~/fleet/out/board/card_reply.py <card id> "<reply text, Markdown ok>"
    or: python3 ~/fleet/out/board/card_reply.py <card id> --file <path to a text file>

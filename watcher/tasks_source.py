@@ -1,13 +1,13 @@
 """Watcher source for engineering tasks. Plain code, no tokens.
 
 Each run:
-  1. Intake: Linear issues labeled fleet:build (assigned to or created by Kade) become
+  1. Intake: Linear issues labeled fleet:build (assigned to or created by the user) become
      proposed tasks and an eng/build_request event.
   2. Dispatch: approved tasks start while fewer than max_running are running.
   3. PRs: pr_open tasks are checked with gh. CI failures and requested changes become
      events. A merged PR moves the task to merged, and a completed Linear issue to done.
   4. Stalls: running with no status for 2 hours, pr_open with no change for 2 working days.
-     Review waits: a plan or a finished task waiting on Kade for over 24 hours, once per wait.
+     Review waits: a plan or a finished task waiting on the user for over 24 hours, once per wait.
   5. Cleanup: worktrees are removed 3 days after done or cancelled.
 
 With act=False (watch.py --dry-run and --seed) it only reports intake and changes nothing.
@@ -181,14 +181,14 @@ def check_merged(log) -> list[dict]:
             issue = fl.linear_graphql(ISSUE_STATE, {"id": t["linear"]})["issue"]
         except Exception as err:  # one bad lookup (moved or deleted issue) must not fail the source
             out.append(item("needs_linear", t, f"PR merged, but the Linear lookup for {t['linear']} failed: {str(err)[:150]}. "
-                            "The issue may have moved teams. Needs a Linear check from Kade.", f"tasks|needs_linear|{t['id']}|lookup"))
+                            "The issue may have moved teams. Needs a Linear check from the user.", f"tasks|needs_linear|{t['id']}|lookup"))
             continue
         if issue and issue["state"]["type"] == "completed":
             tk.move(t["id"], "done", "watcher", f"Linear {issue['state']['name']}")
             out.append(item("done", t, "done: PR merged and Linear issue completed", f"tasks|done|{t['id']}"))
         else:
             name = issue["state"]["name"] if issue else "unknown"
-            out.append(item("needs_linear", t, f"PR merged but the Linear issue is still {name}. Needs a Linear update from Kade.", f"tasks|needs_linear|{t['id']}"))
+            out.append(item("needs_linear", t, f"PR merged but the Linear issue is still {name}. Needs a Linear update from the user.", f"tasks|needs_linear|{t['id']}"))
     return out
 
 
@@ -217,7 +217,7 @@ REVIEW_LABELS = {"plan_ready": "plan approval", "needs_review": "review"}
 
 
 def review_wait(t: dict) -> tuple[str, str] | None:
-    """(waiting state, since) when the task waits on Kade, else None.
+    """(waiting state, since) when the task waits on the user, else None.
 
     A plan waits from its latest "plan ready for review" status while the task is proposed.
     A finished task waits from the moment it entered needs_review.
@@ -232,7 +232,7 @@ def review_wait(t: dict) -> tuple[str, str] | None:
 
 
 def on_hold(t: dict, skip: dict, now: datetime) -> bool:
-    """Kade's holds: tasks.nudge_skip in config.json maps a task id to {"reason", "until"}.
+    """The user's holds: tasks.nudge_skip in config.json maps a task id to {"reason", "until"}.
     No until (or until in the future, YYYY-MM-DD or a full time) means the task gets no nudge."""
     hold = skip.get(t["id"])
     if hold is None:
@@ -258,7 +258,7 @@ def overdue_reviews(tasks: list[dict], now: datetime, limit: timedelta, skip: di
         hours = int(waited.total_seconds() // 3600)
         out.append(item(
             "review_overdue", t,
-            f"waiting on Kade's {REVIEW_LABELS[state]} for {hours // 24}d {hours % 24}h (since {since})",
+            f"waiting on the user's {REVIEW_LABELS[state]} for {hours // 24}d {hours % 24}h (since {since})",
             f"tasks|review_overdue|{t['id']}|{state}|{since}",
         ))
     return out

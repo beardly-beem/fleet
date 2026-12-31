@@ -1,11 +1,11 @@
 """Mail source for the watcher, through the claude.ai Superhuman Mail connector (see connector.py).
 
-Superhuman reads Kade's work mailbox (config mail.account). (The Gmail connector is signed in to a different
+Superhuman reads the user's work mailbox (config mail.account). (The Gmail connector is signed in to a different
 account, so the fleet never uses it.)
 
 Each poll makes two searches over the window since the last poll:
   email        - unread inbox mail from a person outside mail.internal_domains
-  email_reply  - a new message from someone else on any thread Kade has sent to, old or snoozed
+  email_reply  - a new message from someone else on any thread the user has sent to, old or snoozed
 Superhuman's "Other" split (newsletters, notifications) and automated senders are skipped.
 """
 
@@ -107,12 +107,12 @@ def build_items(unread: list[dict], sent: list[dict], cfg: dict, window_start: f
         sender = address(m.get("from", ""))
         if not m or sender == me or not recent(m) or BOT_RE.search(sender):
             continue
-        # Kade, 2026-11-30: only threads Kade wrote on earlier (catches old and snoozed threads).
+        # The user, 2026-11-30: only threads the user wrote on earlier (catches old and snoozed threads).
         earlier = [x for x in (t.get("messages") or []) if x.get("message_id") != m.get("message_id")]
         if not any(address(x.get("from", "")) == me for x in earlier) and "SENT" not in (t.get("labels") or []):
             continue
         it = make(t, m, "email_reply")
-        items[it["key"]] = it  # a reply on Kade's thread wins over the plain inbox item
+        items[it["key"]] = it  # a reply on the user's thread wins over the plain inbox item
 
     return list(items.values())
 
@@ -135,7 +135,7 @@ def poll(log) -> list[dict]:
     common = {"start_date": since, "limit": 50, "sort": "newest"}
     calls = [
         (LIST, {**common, "labels": ["INBOX"], "is_unread": True}),
-        (LIST, {**common}),  # every thread with a new message; build_items keeps the ones Kade wrote on
+        (LIST, {**common}),  # every thread with a new message; build_items keeps the ones the user wrote on
     ]
     results = run_calls(calls, log, "mail", paginate=True)
     unread, sent = [], []

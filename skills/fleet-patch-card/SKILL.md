@@ -5,7 +5,7 @@ description: Change a file the fleet session cannot edit (bin/, lib/, watcher/, 
 
 # Fleet patch card
 
-Locked files change only when Kade clicks Apply patch on a card. The board runs the patch script, checks its sha256 first, and logs the output.
+Locked files change only when the user clicks Apply patch on a card. The board runs the patch script, checks its sha256 first, and logs the output.
 
 ## Steps
 
@@ -14,7 +14,7 @@ Locked files change only when Kade clicks Apply patch on a card. The board runs 
    - `ROOT = Path(os.environ.get("FLEET_ROOT", os.path.expanduser("~/fleet")))` so it can run on a copy.
    - For each edit, check `s.count(old) == 1`, else `raise SystemExit("not changed: ... does not look the way this patch expects")`.
    - If the new text is already there, print "already applied" and exit 0.
-   - Back up the file (`.py.bak-<name>`), write, `py_compile` Python files, then `git add` and commit as "Kade (board patch)".
+   - Back up the file (`.py.bak-<name>`), write, `py_compile` Python files, then `git add` and commit as "The user (board patch)".
    - Board code only: restart the board 3 seconds later with the kickstart line the earlier board patches use, and print "Reload the page."
 3. Test on a copy where the hook allows it: copy the file into a scratchpad folder with the same relative path, run with `FLEET_ROOT=<copy>` twice (second run must say already applied), and diff. The hook blocks Bash that names board/server.py, so say when no dry run was possible.
 4. Hash it: `shasum -a 256 out/patches/<name>.py`.

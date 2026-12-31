@@ -29,7 +29,7 @@ curated	d128b1705994dae9ee98042b3669847fd6dbb7c8	bin/fleet-secret
 curated	15bd13d9c510610c5734f9e1ffa6bead41033bb4	bin/install-launchd
 mirror	-	bin/promises
 curated	4b8b62ba723a15f183a3f14a3ae3ad2a8e97cc69	bin/publish-page
-mirror	-	bin/slack-post
+curated	7e771f8524af2e9e10538a83866adf8a8ec7f42a	bin/slack-post
 mirror	-	bin/tasks
 curated	d16b36746d93a82bafbd241c68e5f360c0c51a24	board/index.html
 mirror	-	board/projects.py
@@ -40,7 +40,7 @@ curated	-	config.guard.example.json
 curated	-	denylist.example.txt
 curated	-	docs/accounts-format.md
 curated	-	docs/alert-channel.md
-mirror	-	docs/card-check.md
+curated	4fbeb571a31bde980c34073731a14aa9eaccefbc	docs/card-check.md
 curated	5044086319d95a3ed74ab37b96ab646277e9ce0c	docs/implementer.md
 curated	ee4c812cd861b616c492bce829a69d4186624438	docs/jobs/commitment-sweep.md
 curated	23361312ba1cf95370545902bcc3c060c5cbb3bc	docs/jobs/digest.md
@@ -69,9 +69,9 @@ curated	0f2093ab0d1024b63e64a61b3a30b1b30fe62fa7	memory/facts.md
 curated	ce037449a7c898ce88e0abde24078fbd10344106	memory/persona-history.md
 curated	936f643d3ade45f32e7e288755afb6e630ff4ea8	memory/persona.md
 curated	75bc25788ca2a6e3e5464b4f48176c0c804d7627	memory/rules.md
-mirror	-	out/board/card_reply.py
-mirror	-	out/board/chat_reply.py
-mirror	-	out/slack/manifest.yaml
+curated	bc7e3ecad11679912887e32484cd7f0c1dd6b97a	out/board/card_reply.py
+curated	b869d72224a1061a51185bf58ade32800ec84813	out/board/chat_reply.py
+curated	b89046cdb5f5ac46e847f023a82c18cd8cfe042e	out/slack/manifest.yaml
 mirror	-	out/slack/post.py
 curated	81a8419cfdda6af177f13f2f77f08f5695d52aa1	out/tools/session_digest.py
 curated	-	scripts/backup.sh
